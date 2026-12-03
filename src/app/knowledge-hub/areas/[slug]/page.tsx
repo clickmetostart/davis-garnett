@@ -22,7 +22,7 @@ export async function generateMetadata({
   if (!area) return { title: "Tampa Bay Areas | Davis & Garnett" };
 
   return buildPageMetadata({
-    title: `${area.name} Real Estate Guide | Davis & Garnett`,
+    title: `${area.name} Real Estate | Davis & Garnett`,
     description: area.quickAnswer || area.overview,
     path: `/knowledge-hub/areas/${area.slug}`,
     image: area.heroImage,

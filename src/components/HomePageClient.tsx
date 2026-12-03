@@ -156,8 +156,9 @@ function DesktopTeamTriptych() {
           <motion.div
             className="absolute bottom-6 right-6 lg:bottom-8 lg:right-8 w-14 h-14 lg:w-16 lg:h-16 mix-blend-screen pointer-events-none select-none z-10"
             style={{ opacity: textOpacity }}
+            aria-hidden="true"
           >
-            <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="" fill className="object-contain opacity-25" />
+            <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain opacity-25" />
           </motion.div>
         </motion.div>
 
@@ -186,8 +187,9 @@ function DesktopTeamTriptych() {
           <motion.div
             className="absolute bottom-6 right-6 lg:bottom-8 lg:right-8 w-14 h-14 lg:w-16 lg:h-16 mix-blend-screen pointer-events-none select-none z-10"
             style={{ opacity: textOpacity }}
+            aria-hidden="true"
           >
-            <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="" fill className="object-contain opacity-25" />
+            <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain opacity-25" />
           </motion.div>
         </motion.div>
 
@@ -437,8 +439,8 @@ export default function HomePageV1Light() {
                   <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden mb-5">
                     <Image src="/new-images/new-2/mark-davis-residential-commerical-advisor-tampa-real-estate-3.jpg" alt="Mark Davis" fill className="object-cover object-top" />
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 via-black/25 to-transparent pointer-events-none" />
-                    <div className="absolute bottom-4 right-4 w-12 h-12 opacity-20 mix-blend-screen pointer-events-none select-none">
-                      <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="" fill className="object-contain" />
+                    <div className="absolute bottom-4 right-4 w-12 h-12 opacity-20 mix-blend-screen pointer-events-none select-none" aria-hidden="true">
+                      <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain" />
                     </div>
                   </div>
                   <h3 className="font-aiveritas text-3xl text-[#111] mb-1">Mark Davis</h3>
@@ -462,8 +464,8 @@ export default function HomePageV1Light() {
                   <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden mb-5">
                     <Image src="/new-images/new-2/rachael-garnett-residential-commerical-advisor-tampa-real-estate-homepage-1.jpg" alt="Rachael Garnett" fill className="object-cover object-top" />
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 via-black/25 to-transparent pointer-events-none" />
-                    <div className="absolute bottom-4 right-4 w-12 h-12 opacity-20 mix-blend-screen pointer-events-none select-none">
-                      <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="" fill className="object-contain" />
+                    <div className="absolute bottom-4 right-4 w-12 h-12 opacity-20 mix-blend-screen pointer-events-none select-none" aria-hidden="true">
+                      <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain" />
                     </div>
                   </div>
                   <h3 className="font-aiveritas text-3xl text-[#111] mb-1">Rachael Garnett</h3>

@@ -8,7 +8,7 @@ import { LIVE_GUIDED_TOURS } from "@/data/tours";
 import { getLiveMarketReports, isMarketReportsEnabled } from "@/data/marketReports";
 
 const BASE_URL = "https://www.davisgarnettsells.com";
-const STATIC_LAST_MODIFIED = new Date("2026-11-18T22:10:00-05:00");
+const STATIC_LAST_MODIFIED = new Date("2026-12-03T12:15:00-05:00");
 
 interface SitemapEntry {
   url: string;
@@ -133,7 +133,7 @@ function buildEntries(): SitemapEntry[] {
 
   return [
     ...staticRoutes.map((route) => ({
-      url: `${BASE_URL}${route}`,
+      url: route === "" ? `${BASE_URL}/` : `${BASE_URL}${route}`,
       lastModified: STATIC_LAST_MODIFIED,
     })),
     ...listingUrls,

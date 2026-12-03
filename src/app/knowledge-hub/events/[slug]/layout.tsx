@@ -19,7 +19,7 @@ export async function generateMetadata({
   }
 
   return buildPageMetadata({
-    title: `${event.title} | Davis & Garnett Community Events`,
+    title: `${event.title} | Davis & Garnett`,
     description: event.summary,
     path: `/knowledge-hub/events/${event.slug}`,
     image: event.heroImage,

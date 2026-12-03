@@ -18,8 +18,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const tour = getGuidedTourBySlug(slug);
   if (!tour) return {};
 
+  const shortTourTitle = tour.title.split(":")[0].trim();
+
   return buildPageMetadata({
-    title: `${tour.title} | Davis & Garnett Guided Tour`,
+    title: `${shortTourTitle} Tour | Davis & Garnett`,
     description: tour.quickAnswer,
     path: `/tours/${tour.slug}`,
     image: tour.heroImage,

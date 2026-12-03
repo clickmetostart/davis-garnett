@@ -26,7 +26,7 @@ export async function generateMetadata({
   if (!item) return { title: "Knowledge Hub | Davis & Garnett" };
 
   return buildPageMetadata({
-    title: `${item.title} | Davis & Garnett Tampa Bay`,
+    title: `${item.title} | Davis & Garnett`,
     description: item.quickAnswer || item.subtitle,
     path: `/knowledge-hub/${item.slug}`,
     image: item.heroImage,

@@ -22,7 +22,7 @@ export async function generateMetadata({
   if (!dev) return { title: "Tampa Bay New Developments | Davis & Garnett" };
 
   return buildPageMetadata({
-    title: `${dev.name} — Floor Plans & Pricing | Davis & Garnett`,
+    title: `${dev.name} | Davis & Garnett`,
     description: dev.summary,
     path: `/developments/${dev.slug}`,
     image: dev.heroImage,

@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!term) return {};
 
   return buildPageMetadata({
-    title: `${term.term} Explained | FL Real Estate Glossary`,
+    title: `${term.term} | FL Real Estate Glossary`,
     description: term.quickAnswer,
     path: `/glossary/${term.slug}`,
     image: "/placeholders/dg-brand-placeholder.webp",

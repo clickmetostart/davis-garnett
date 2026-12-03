@@ -21,10 +21,14 @@ export async function generateMetadata({
 
   const price = item.price || item.askingPrice || "";
   const cityState = [item.city, item.state].filter(Boolean).join(", ");
-  const title = `${item.title}${cityState ? ` — ${cityState}` : ""}${price ? ` (${price})` : ""} | Davis & Garnett`;
+  const withCity = `${item.title}${cityState ? `, ${cityState}` : ""}${price ? ` (${price})` : ""} | Davis & Garnett`;
+  const title =
+    withCity.length <= 65
+      ? withCity
+      : `${item.title}${price ? ` (${price})` : ""} | Davis & Garnett`;
   const description =
     item.propertyDescription ||
-    item.description?.slice(0, 158) ||
+    item.description ||
     `${item.title} represented by Mark Davis & Rachael Garnett in Tampa Bay, FL.`;
   const heroPhoto =
     item.images?.main ||

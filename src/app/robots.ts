@@ -6,6 +6,8 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       { userAgent: 'Googlebot', allow: '/', disallow: disallowedPaths },
+      { userAgent: 'Bingbot', allow: '/', disallow: disallowedPaths },
+      { userAgent: 'Applebot', allow: '/', disallow: disallowedPaths },
       { userAgent: 'Google-Extended', allow: '/', disallow: disallowedPaths },
       { userAgent: 'OAI-SearchBot', allow: '/', disallow: disallowedPaths },
       { userAgent: 'GPTBot', allow: '/', disallow: disallowedPaths },

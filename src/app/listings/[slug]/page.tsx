@@ -232,49 +232,77 @@ export default function ListingDetailPage() {
     }
   };
 
-  // Schema.org JSON-LD (`SingleFamilyResidence` or `CommercialProperty`)
-  const schemaType =
-    listing.category === "Residential" ? "SingleFamilyResidence" : "CommercialProperty";
+  // Schema.org JSON-LD (`RealEstateListing` + `BreadcrumbList` in `@graph`)
+  const SITE_URL = "https://www.davisgarnettsells.com";
+  const listingUrl = `${SITE_URL}/listings/${listing.slug}`;
+  const absoluteGalleryPhotos = galleryPhotos.map((p: string) =>
+    p.startsWith("http") ? p : `${SITE_URL}${p.startsWith("/") ? p : `/${p}`}`
+  );
+  const numericPrice =
+    listing.priceNumeric ??
+    (typeof displayPrice === "string"
+      ? Number(displayPrice.replace(/[^0-9.]/g, "")) || undefined
+      : undefined);
+
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": schemaType,
-    name: `${listing.title} — ${listing.subtitle || listing.propertyType}`,
-    description: listing.description || listing.propertyDescription,
-    url: `https://www.davisgarnettsells.com/listings/${listing.slug}`,
-    image: galleryPhotos,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: displayAddress,
-      addressLocality: listing.city,
-      addressRegion: listing.state,
-      postalCode: listing.zip,
-      addressCountry: "US"
-    },
-    ...(listing.specs?.beds ? { numberOfRooms: listing.specs.beds } : {}),
-    ...(listing.specs?.sqft
-      ? {
-          floorSize: {
-            "@type": "QuantitativeValue",
-            value: listing.specs.sqft,
-            unitCode: "FTK"
-          }
-        }
-      : {}),
-    offers: {
-      "@type": "Offer",
-      price: listing.priceNumeric || displayPrice,
-      priceCurrency: "USD",
-      availability:
-        listing.status === "Active"
-          ? "https://schema.org/InStock"
-          : "https://schema.org/SoldOut"
-    },
-    broker: {
-      "@type": "RealEstateAgent",
-      name: `${agent.name} — Davis & Garnett Real Estate Advisors`,
-      telephone: agent.phone,
-      email: agent.email
-    }
+    "@graph": [
+      {
+        "@type": "RealEstateListing",
+        "@id": `${listingUrl}#listing`,
+        name: `${listing.title} — ${listing.subtitle || listing.propertyType}`,
+        description: listing.description || listing.propertyDescription,
+        url: listingUrl,
+        image: absoluteGalleryPhotos,
+        mainEntity: {
+          "@type": listing.category === "Residential" ? "SingleFamilyResidence" : "Place",
+          name: listing.title,
+          address: {
+            "@type": "PostalAddress",
+            streetAddress: displayAddress,
+            addressLocality: listing.city,
+            addressRegion: listing.state,
+            postalCode: listing.zip,
+            addressCountry: "US",
+          },
+          ...(listing.specs?.beds ? { numberOfRooms: listing.specs.beds } : {}),
+          ...(listing.specs?.sqft
+            ? {
+                floorSize: {
+                  "@type": "QuantitativeValue",
+                  value: listing.specs.sqft,
+                  unitCode: "FTK",
+                },
+              }
+            : {}),
+        },
+        offers: {
+          "@type": "Offer",
+          ...(numericPrice ? { price: numericPrice } : {}),
+          priceCurrency: "USD",
+          availability:
+            listing.status === "Active"
+              ? "https://schema.org/InStock"
+              : "https://schema.org/SoldOut",
+          seller: {
+            "@type": "RealEstateAgent",
+            "@id": `${SITE_URL}/#organization`,
+            name: `${agent.name} — Davis & Garnett Real Estate Advisors`,
+            telephone: agent.phone,
+            email: agent.email,
+            url: SITE_URL,
+          },
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "Portfolio", item: `${SITE_URL}/properties` },
+          { "@type": "ListItem", position: 3, name: listing.title, item: listingUrl },
+        ],
+      },
+    ],
   };
 
   // Build dynamic executive specs items
@@ -1446,7 +1474,7 @@ export default function ListingDetailPage() {
                   idx === activePhoto ? "border-[#C8A951]" : "border-transparent opacity-45"
                 }`}
               >
-                <Image src={p} alt="" fill className="object-cover" sizes="80px" unoptimized />
+                <Image src={p} alt={`${listing.title} — photo ${idx + 1}`} fill className="object-cover" sizes="80px" unoptimized />
               </button>
             ))}
           </div>
