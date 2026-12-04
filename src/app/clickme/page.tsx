@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   CalendarClock,
   CheckCircle2,
@@ -15,32 +16,52 @@ import {
   Image as ImageIcon,
   Users,
   Sparkles,
+  PenSquare,
+  CalendarDays,
+  Trash2,
+  Copy,
+  Check,
+  X,
 } from 'lucide-react';
 import type { ProjectDocument, ProjectSummary } from '@/types/projects';
+import type { QuickTodoItem } from '@/types/cms';
 
 export default function TodayCommandCenter() {
+  const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [ownerFilter, setOwnerFilter] = useState<'both' | 'mark' | 'rachael'>('both');
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [fullProjects, setFullProjects] = useState<ProjectDocument[]>([]);
+  const [quickTodos, setQuickTodos] = useState<QuickTodoItem[]>([]);
   const [leads, setLeads] = useState<any[]>([]);
   const [pendingImages, setPendingImages] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
+  const [newQuickTodo, setNewQuickTodo] = useState('');
+  const [addingQuick, setAddingQuick] = useState(false);
+  const [creatingDemo, setCreatingDemo] = useState(false);
+
+  const [followUpTarget, setFollowUpTarget] = useState<{
+    name: string;
+    sub: string;
+    href: string;
+  } | null>(null);
+  const [copiedScriptIdx, setCopiedScriptIdx] = useState<number | null>(null);
+
   const loadData = useCallback(async () => {
     try {
-      const [meRes, projRes, leadsRes, imgRes] = await Promise.all([
+      const [meRes, projRes, qtRes, leadsRes, imgRes] = await Promise.all([
         fetch('/api/auth/me').then((r) => r.json()).catch(() => ({})),
         fetch('/api/projects?full=1').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/quick-todos').then((r) => r.json()).catch(() => ({})),
         fetch('/api/leads').then((r) => r.json()).catch(() => ({})),
         fetch('/api/image-reviews').then((r) => r.json()).catch(() => ({})),
       ]);
 
-      if (meRes?.user) {
-        setUser(meRes.user);
-      }
+      if (meRes?.user) setUser(meRes.user);
       if (Array.isArray(projRes?.projects)) setProjects(projRes.projects);
       if (Array.isArray(projRes?.fullProjects)) setFullProjects(projRes.fullProjects);
+      if (Array.isArray(qtRes?.todos)) setQuickTodos(qtRes.todos);
       if (Array.isArray(leadsRes?.leads)) setLeads(leadsRes.leads);
 
       if (imgRes && typeof imgRes === 'object') {
@@ -76,6 +97,14 @@ export default function TodayCommandCenter() {
       return p.ownerAgent === ownerFilter || p.ownerAgent === 'both';
     });
   }, [fullProjects, ownerFilter]);
+
+  const visibleQuickTodos = useMemo(() => {
+    return quickTodos.filter((qt) => {
+      if (qt.completed) return false;
+      if (ownerFilter === 'both') return true;
+      return qt.assignee === ownerFilter || qt.assignee === 'both';
+    });
+  }, [quickTodos, ownerFilter]);
 
   const attentionTodos = useMemo(() => {
     const items: Array<{
@@ -125,7 +154,7 @@ export default function TodayCommandCenter() {
         if (b.dueDate) return 1;
         return 0;
       })
-      .slice(0, 12);
+      .slice(0, 10);
   }, [visibleProjects, ownerFilter, todayIso, sevenDaysIso]);
 
   const upcomingDeadlines = useMemo(() => {
@@ -246,6 +275,41 @@ export default function TodayCommandCenter() {
     return alerts.sort((a, b) => b.daysSilent - a.daysSilent).slice(0, 8);
   }, [visibleProjects, leads]);
 
+  const handleAddQuickTodo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newQuickTodo.trim()) return;
+    setAddingQuick(true);
+    try {
+      await fetch('/api/quick-todos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: newQuickTodo.trim(),
+          assignee: ownerFilter,
+          dueDate: todayIso,
+        }),
+      });
+      setNewQuickTodo('');
+      loadData();
+    } finally {
+      setAddingQuick(false);
+    }
+  };
+
+  const toggleQuickTodo = async (id: string, completed: boolean) => {
+    await fetch('/api/quick-todos', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, completed }),
+    });
+    loadData();
+  };
+
+  const deleteQuickTodo = async (id: string) => {
+    await fetch(`/api/quick-todos?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    loadData();
+  };
+
   const toggleTodoInline = async (projectId: string, listId: string, itemId: string) => {
     await fetch(`/api/projects/${projectId}`, {
       method: 'PATCH',
@@ -255,13 +319,38 @@ export default function TodayCommandCenter() {
     loadData();
   };
 
+  const createDemoProject = async () => {
+    setCreatingDemo(true);
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ demo: true }),
+      });
+      const data = await res.json();
+      if (res.ok && data.project?.id) {
+        router.push(`/clickme/projects/${data.project.id}`);
+      }
+    } finally {
+      setCreatingDemo(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[70vh] text-gray-500 text-sm font-semibold">
-        Loading Today&apos;s Command Center...
+        Loading Today&apos;s Workspace...
       </div>
     );
   }
+
+  const followUpScripts = followUpTarget
+    ? [
+        `Hi ${followUpTarget.name.split(' ')[0]}, just checking in to see how everything is going! Did you have any questions about next steps or any homes we can pull up for you this week?`,
+        `Hey ${followUpTarget.name.split(' ')[0]} — quick note from Davis & Garnett! Wanted to send over a fresh update on your timeline. What day works best for a 5-minute catch-up call?`,
+        `Hi ${followUpTarget.name.split(' ')[0]}, I updated your notes on our side so we don't miss anything. Let me know whenever you're ready to tour or review numbers!`,
+      ]
+    : [];
 
   return (
     <div className="p-5 sm:p-8 max-w-[1440px] mx-auto space-y-6">
@@ -275,7 +364,7 @@ export default function TodayCommandCenter() {
             {user?.firstName || 'Team'}
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Your daily to-dos, Florida contract clocks, client portal updates, and follow-up radar in one calm view.
+            Your daily to-dos, upcoming key dates, client updates, and follow-ups in one simple place.
           </p>
         </div>
 
@@ -306,11 +395,70 @@ export default function TodayCommandCenter() {
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D4AF37] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-bold transition-colors shadow-xs"
           >
             <Plus className="w-4 h-4" />
-            New Project
+            New Client Project
           </Link>
         </div>
       </div>
 
+      {/* Quick Action Strip (5th-grader clear) */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Link
+          href="/clickme/projects?new=1"
+          className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] shadow-xs transition-colors"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#fdf8eb] text-[#9A7D3A] flex items-center justify-center shrink-0">
+            <FolderKanban className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-gray-900">Start Client Project</div>
+            <div className="text-[11px] text-gray-500 truncate">To-dos, dates &amp; portal</div>
+          </div>
+        </Link>
+
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent('clickme:open-quick-add', { detail: { tab: 'todo' } }))
+          }
+          className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] shadow-xs transition-colors text-left cursor-pointer"
+        >
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-gray-900">+ Add a To-Do</div>
+            <div className="text-[11px] text-gray-500 truncate">Daily or project task</div>
+          </div>
+        </button>
+
+        <Link
+          href="/clickme/marketing?tab=writer"
+          className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] shadow-xs transition-colors"
+        >
+          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+            <PenSquare className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-gray-900">Write Post / Email</div>
+            <div className="text-[11px] text-gray-500 truncate">AI Studio &amp; social</div>
+          </div>
+        </Link>
+
+        <Link
+          href="/clickme/schedule"
+          className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] shadow-xs transition-colors"
+        >
+          <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
+            <CalendarDays className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-gray-900">Open Calendar</div>
+            <div className="text-[11px] text-gray-500 truncate">Month, week &amp; showings</div>
+          </div>
+        </Link>
+      </div>
+
+      {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Link
           href="/clickme/projects"
@@ -323,7 +471,7 @@ export default function TodayCommandCenter() {
           <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">
             {projects.filter((p) => p.status === 'active').length}
           </div>
-          <div className="text-xs text-gray-500 mt-1">Client &amp; deal workspaces</div>
+          <div className="text-xs text-gray-500 mt-1">Client workspaces</div>
         </Link>
 
         <Link
@@ -331,13 +479,13 @@ export default function TodayCommandCenter() {
           className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200 hover:border-[#D4AF37] transition-colors shadow-xs"
         >
           <div className="flex items-center justify-between text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-            <span>Upcoming Clocks</span>
+            <span>Upcoming Dates</span>
             <CalendarClock className="w-4 h-4 text-amber-600" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">
             {upcomingDeadlines.length}
           </div>
-          <div className="text-xs text-gray-500 mt-1">Contract dates in next 14 days</div>
+          <div className="text-xs text-gray-500 mt-1">Deadlines in next 14 days</div>
         </Link>
 
         <Link
@@ -349,7 +497,7 @@ export default function TodayCommandCenter() {
             <Users className="w-4 h-4 text-blue-600" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">{leads.length}</div>
-          <div className="text-xs text-gray-500 mt-1">Shared Davis &amp; Garnett contacts</div>
+          <div className="text-xs text-gray-500 mt-1">Davis &amp; Garnett contacts</div>
         </Link>
 
         <Link
@@ -365,90 +513,147 @@ export default function TodayCommandCenter() {
         </Link>
       </div>
 
+      {/* Main 4-Card Workspace Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Card 1: Daily + Project To-Dos with Inline Quick Add */}
         <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
           <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-[#9A7D3A]" />
-              <h2 className="font-bold text-gray-900">Needs Attention Today</h2>
+              <h2 className="font-bold text-gray-900">Needs Attention Today (To-Dos)</h2>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent('clickme:open-quick-add', { detail: { tab: 'todo' } })
-                )
-              }
-              className="text-xs font-bold text-[#9A7D3A] hover:underline cursor-pointer"
+            <Link
+              href="/clickme/projects?view=todos"
+              className="text-xs font-bold text-[#9A7D3A] hover:underline"
             >
-              + Add To-Do
-            </button>
+              All To-Do Lists →
+            </Link>
           </div>
+
+          <form onSubmit={handleAddQuickTodo} className="px-4 pt-4 flex gap-2">
+            <input
+              type="text"
+              value={newQuickTodo}
+              onChange={(e) => setNewQuickTodo(e.target.value)}
+              placeholder="Type a quick to-do for today and press Enter..."
+              className="flex-1 px-3.5 py-2 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:border-[#D4AF37]"
+            />
+            <button
+              type="submit"
+              disabled={addingQuick || !newQuickTodo.trim()}
+              className="px-4 py-2 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold transition-colors disabled:opacity-40 cursor-pointer"
+            >
+              Add
+            </button>
+          </form>
+
           <div className="p-4 space-y-2 flex-1">
-            {attentionTodos.length === 0 ? (
-              <div className="py-10 text-center text-sm text-gray-500">
-                <p className="font-semibold text-gray-700 mb-1">You&apos;re caught up!</p>
-                <p className="text-xs mb-3">Create a Client Project to track deal tasks and share updates.</p>
-                <Link
-                  href="/clickme/projects?new=1"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#111111] text-white text-xs font-bold"
+            {visibleQuickTodos.map((qt) => (
+              <div
+                key={qt.id}
+                className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#D4AF37]/30 bg-[#fdfbf5]"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleQuickTodo(qt.id, true)}
+                  className="text-gray-400 hover:text-emerald-600 shrink-0 cursor-pointer"
+                  title="Check off"
                 >
-                  Start First Project <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            ) : (
-              attentionTodos.map((t) => (
-                <div
-                  key={t.itemId}
-                  className="flex items-start justify-between gap-3 p-3 rounded-xl border border-gray-100 hover:border-gray-200 bg-[#fbfaf7]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleTodoInline(t.projectId, t.listId, t.itemId)}
-                    className="mt-0.5 text-gray-400 hover:text-emerald-600 shrink-0 cursor-pointer"
-                    title="Mark Complete"
-                  >
-                    <Circle className="w-5 h-5" />
-                  </button>
-                  <Link href={`/clickme/projects/${t.projectId}`} className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold text-gray-900 truncate">{t.title}</div>
-                    <div className="text-xs text-gray-500 truncate">
-                      {t.projectTitle} · {t.clientName}
-                    </div>
-                  </Link>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {t.dueDate && (
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          t.isOverdue
-                            ? 'bg-red-100 text-red-700'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {t.isOverdue ? `Overdue ${t.dueDate}` : t.dueDate}
-                      </span>
-                    )}
+                  <Circle className="w-5 h-5" />
+                </button>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold text-gray-900 truncate">{qt.title}</div>
+                  <div className="text-[11px] text-[#9A7D3A] font-semibold">
+                    Daily To-Do · {qt.assignee === 'both' ? 'All D&G' : qt.assignee}
                   </div>
                 </div>
-              ))
+                <button
+                  type="button"
+                  onClick={() => deleteQuickTodo(qt.id)}
+                  className="text-gray-300 hover:text-red-500 p-1 cursor-pointer"
+                  title="Delete"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+
+            {attentionTodos.map((t) => (
+              <div
+                key={t.itemId}
+                className="flex items-start justify-between gap-3 p-3 rounded-xl border border-gray-100 hover:border-gray-200 bg-[#fbfaf7]"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleTodoInline(t.projectId, t.listId, t.itemId)}
+                  className="mt-0.5 text-gray-400 hover:text-emerald-600 shrink-0 cursor-pointer"
+                  title="Mark Complete"
+                >
+                  <Circle className="w-5 h-5" />
+                </button>
+                <Link href={`/clickme/projects/${t.projectId}`} className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold text-gray-900 truncate">{t.title}</div>
+                  <div className="text-xs text-gray-500 truncate">
+                    {t.projectTitle} · {t.clientName}
+                  </div>
+                </Link>
+                {t.dueDate && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      t.isOverdue ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {t.isOverdue ? `Overdue ${t.dueDate}` : t.dueDate}
+                  </span>
+                )}
+              </div>
+            ))}
+
+            {visibleQuickTodos.length === 0 && attentionTodos.length === 0 && (
+              <div className="py-8 text-center text-sm text-gray-500">
+                <p className="font-semibold text-gray-700 mb-1">You&apos;re all caught up!</p>
+                <p className="text-xs mb-4">
+                  Type a daily to-do above, start a real Client Project, or load a 1-click sample project to explore.
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Link
+                    href="/clickme/projects?new=1"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#111111] text-white text-xs font-bold"
+                  >
+                    Start First Project <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                  {projects.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={createDemoProject}
+                      disabled={creatingDemo}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#fdf8eb] border border-[#D4AF37] text-[#9A7D3A] text-xs font-bold cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {creatingDemo ? 'Creating...' : 'Load Sample Project'}
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         </section>
 
+        {/* Card 2: Upcoming Key Dates */}
         <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
           <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Clock className="w-5 h-5 text-amber-600" />
-              <h2 className="font-bold text-gray-900">Contract Clocks &amp; Key Dates</h2>
+              <h2 className="font-bold text-gray-900">Upcoming Key Dates &amp; Deadlines</h2>
             </div>
             <Link href="/clickme/schedule" className="text-xs font-bold text-[#9A7D3A] hover:underline">
-              Full Schedule →
+              Full Calendar →
             </Link>
           </div>
           <div className="p-4 space-y-2 flex-1">
             {upcomingDeadlines.length === 0 ? (
               <div className="py-10 text-center text-sm text-gray-500">
-                No deadlines in the next 14 days. Inside any project&apos;s <strong>Key Dates</strong> tab, you can auto-fill Florida Contract Deadlines in one click.
+                No deadlines in the next 14 days. Inside any project&apos;s <strong>Key Dates</strong> tab, you can auto-fill standard closing dates in one click.
               </div>
             ) : (
               upcomingDeadlines.map((d, i) => (
@@ -484,6 +689,7 @@ export default function TodayCommandCenter() {
           </div>
         </section>
 
+        {/* Card 3: Client Portal & Lead Activity */}
         <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
           <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -497,7 +703,7 @@ export default function TodayCommandCenter() {
           <div className="p-4 space-y-2 flex-1">
             {recentActivity.length === 0 ? (
               <div className="py-10 text-center text-sm text-gray-500">
-                Client check-offs, portal comments, and new website inquiries appear here automatically.
+                Client check-offs, home tour ratings, and new website inquiries appear here automatically.
               </div>
             ) : (
               recentActivity.map((act) => (
@@ -527,6 +733,7 @@ export default function TodayCommandCenter() {
           </div>
         </section>
 
+        {/* Card 4: Follow-Up Radar with 1-Click Friendly Scripts */}
         <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
           <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -538,7 +745,7 @@ export default function TodayCommandCenter() {
           <div className="p-4 space-y-2 flex-1">
             {silenceAlerts.length === 0 ? (
               <div className="py-10 text-center text-sm text-gray-500">
-                No silent projects or neglected leads right now — great momentum!
+                No quiet projects or neglected leads right now — great momentum!
               </div>
             ) : (
               silenceAlerts.map((al) => (
@@ -550,10 +757,20 @@ export default function TodayCommandCenter() {
                     <div className="text-sm font-semibold text-gray-900 truncate">{al.name}</div>
                     <div className="text-xs text-gray-500 truncate">{al.sub}</div>
                   </Link>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
                       {al.daysSilent}d quiet
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCopiedScriptIdx(null);
+                        setFollowUpTarget({ name: al.name, sub: al.sub, href: al.href });
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 hover:border-[#D4AF37] text-[11px] font-bold text-gray-700 cursor-pointer"
+                    >
+                      Quick Script
+                    </button>
                     {al.projectId && (
                       <button
                         type="button"
@@ -577,6 +794,58 @@ export default function TodayCommandCenter() {
           </div>
         </section>
       </div>
+
+      {/* Quick Follow-Up Script Modal */}
+      {followUpTarget && (
+        <div
+          className="fixed inset-0 z-[120] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setFollowUpTarget(null)}
+        >
+          <div
+            className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#111111] text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold">1-Tap Follow-Up Ideas</h3>
+                <p className="text-xs text-white/65">{followUpTarget.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFollowUpTarget(null)}
+                className="p-1 rounded-lg text-white/70 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              {followUpScripts.map((text, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl border border-gray-200 bg-gray-50 space-y-2">
+                  <p className="text-sm text-gray-800 leading-relaxed">{text}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(text);
+                      setCopiedScriptIdx(idx);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                  >
+                    {copiedScriptIdx === idx ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" /> Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" /> Copy Text Message
+                      </>
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

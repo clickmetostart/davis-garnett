@@ -569,6 +569,101 @@ export default function BrandedClientPortalPage() {
             </section>
           )}
         </div>
+
+        {/* Interactive Home Tour Scorecard (Buyers) */}
+        {project.homeTours && project.homeTours.length > 0 && (
+          <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100 bg-[#fbfaf7] flex items-center justify-between">
+              <h2 className="text-base font-bold text-gray-900">Your Home Tour Scorecard (Tap Stars to Rate)</h2>
+              <span className="text-xs font-semibold text-gray-500">{project.homeTours.length} Homes</span>
+            </div>
+            <div className="divide-y divide-gray-100">
+              {project.homeTours.map((t) => (
+                <div key={t.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-gray-900">{t.address}</div>
+                    <div className="text-xs text-gray-500">
+                      {t.price || ''} {t.dateVisited ? `· Toured ${t.dateVisited}` : ''}
+                    </div>
+                    {t.notes && <p className="text-xs text-gray-600 mt-1">{t.notes}</p>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch(`/api/portal/${token}`, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                action: 'rate_home_tour',
+                                tourId: t.id,
+                                rating: star,
+                              }),
+                            });
+                            const d = await res.json();
+                            if (res.ok && d.project) setProject(d.project);
+                          }}
+                          className="p-0.5 cursor-pointer"
+                          title={`Rate ${star} stars`}
+                        >
+                          <span className={`text-lg ${star <= t.rating ? 'text-[#D4AF37]' : 'text-gray-300'}`}>★</span>
+                        </button>
+                      ))}
+                    </div>
+                    <select
+                      value={t.status}
+                      onChange={async (e) => {
+                        const res = await fetch(`/api/portal/${token}`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'rate_home_tour',
+                            tourId: t.id,
+                            status: e.target.value,
+                          }),
+                        });
+                        const d = await res.json();
+                        if (res.ok && d.project) setProject(d.project);
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-gray-200 text-xs font-bold bg-white"
+                    >
+                      <option value="Favorite">Favorite</option>
+                      <option value="Maybe">Maybe</option>
+                      <option value="Pass">Pass</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Weekly Seller Marketing Pulse */}
+        {project.sellerPulses && project.sellerPulses.length > 0 && (
+          <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100 bg-[#fbfaf7]">
+              <h2 className="text-base font-bold text-gray-900">Weekly Listing &amp; Marketing Updates</h2>
+            </div>
+            <div className="divide-y divide-gray-100">
+              {project.sellerPulses.map((sp) => (
+                <div key={sp.id} className="px-5 py-4 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-gray-900">{sp.weekOf}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                      {sp.showingsCount} Showings · {sp.onlineViews ?? 0} Views
+                    </span>
+                  </div>
+                  {sp.feedbackSummary && <p className="text-xs text-gray-700"><strong>Buyer Feedback:</strong> {sp.feedbackSummary}</p>}
+                  {sp.marketingActions && <p className="text-xs text-gray-700"><strong>Marketing Done:</strong> {sp.marketingActions}</p>}
+                  {sp.nextSteps && <p className="text-xs text-gray-700"><strong>Next Steps:</strong> {sp.nextSteps}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       {/* To-Do Detail & Comment Modal */}

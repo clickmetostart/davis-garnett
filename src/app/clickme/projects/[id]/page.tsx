@@ -27,6 +27,10 @@ import {
   CheckSquare,
   Sparkles,
   Send,
+  LayoutGrid,
+  Home,
+  Star,
+  FolderOpen,
 } from 'lucide-react';
 import {
   PROJECT_STAGES,
@@ -44,7 +48,7 @@ function ProjectWorkspaceContent() {
 
   const [project, setProject] = useState<ProjectDocument | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'todos' | 'messages' | 'dates' | 'docs' | 'team' | 'calls'>('todos');
+  const [activeTab, setActiveTab] = useState<'home' | 'todos' | 'messages' | 'dates' | 'docs' | 'tours' | 'team' | 'calls'>('home');
   const [previewClient, setPreviewClient] = useState(false);
   const [showAccessDrawer, setShowAccessDrawer] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -99,9 +103,30 @@ function ProjectWorkspaceContent() {
   const [pinDraft, setPinDraft] = useState('');
   const [expiresDraft, setExpiresDraft] = useState('');
 
+  // Brand Asset Library Picker modal inside Docs & Links
+  const [showAssetPicker, setShowAssetPicker] = useState(false);
+  const [brandAssets, setBrandAssets] = useState<Array<{ id: string; name: string; url: string | null; isDirectory: boolean }>>([]);
+
+  // Home Tours (Buyers) & Weekly Seller Pulse (Sellers)
+  const [tourAddress, setTourAddress] = useState('');
+  const [tourPrice, setTourPrice] = useState('');
+  const [tourDate, setTourDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [tourRating, setTourRating] = useState<1 | 2 | 3 | 4 | 5>(4);
+  const [tourStatus, setTourStatus] = useState<'Favorite' | 'Maybe' | 'Pass'>('Maybe');
+  const [tourNotes, setTourNotes] = useState('');
+  const [tourVisible, setTourVisible] = useState(true);
+
+  const [pulseWeek, setPulseWeek] = useState(() => `Week of ${new Date().toISOString().slice(0, 10)}`);
+  const [pulseShowings, setPulseShowings] = useState(0);
+  const [pulseViews, setPulseViews] = useState(0);
+  const [pulseFeedback, setPulseFeedback] = useState('');
+  const [pulseActions, setPulseActions] = useState('');
+  const [pulseNext, setPulseNext] = useState('');
+  const [pulseVisible, setPulseVisible] = useState(true);
+
   useEffect(() => {
     const t = searchParams.get('tab');
-    if (t === 'todos' || t === 'messages' || t === 'dates' || t === 'docs' || t === 'team' || t === 'calls') {
+    if (t === 'home' || t === 'todos' || t === 'messages' || t === 'dates' || t === 'docs' || t === 'tours' || t === 'team' || t === 'calls') {
       setActiveTab(t);
     }
   }, [searchParams]);
@@ -234,11 +259,10 @@ function ProjectWorkspaceContent() {
             <button
               type="button"
               onClick={() => setPreviewClient(!previewClient)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                previewClient
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${previewClient
                   ? 'bg-[#111111] text-[#D4AF37] border-[#111111]'
                   : 'bg-white text-gray-700 border-gray-200 hover:border-[#D4AF37]'
-              }`}
+                }`}
             >
               <Eye className="w-3.5 h-3.5" />
               {previewClient ? 'Exit Client Preview' : 'Preview as Client'}
@@ -256,13 +280,12 @@ function ProjectWorkspaceContent() {
             <button
               type="button"
               onClick={() => setShowAccessDrawer(true)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
-                project.access.status === 'active'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${project.access.status === 'active'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : project.access.status === 'paused'
-                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                  : 'bg-red-50 text-red-700 border-red-200'
-              }`}
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+                }`}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               Portal: {project.access.status === 'active' ? 'Active' : project.access.status === 'paused' ? 'Paused' : 'Cut Off'}
@@ -290,13 +313,12 @@ function ProjectWorkspaceContent() {
                   key={st}
                   type="button"
                   onClick={() => mutate({ action: 'update_meta', stage: st })}
-                  className={`text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer truncate ${
-                    active
+                  className={`text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer truncate ${active
                       ? 'bg-[#111111] text-[#D4AF37]'
                       : passed
-                      ? 'bg-[#D4AF37]/20 text-gray-800 hover:bg-[#D4AF37]/35'
-                      : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-100'
-                  }`}
+                        ? 'bg-[#D4AF37]/20 text-gray-800 hover:bg-[#D4AF37]/35'
+                        : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-100'
+                    }`}
                   title={st}
                 >
                   {idx + 1}. {st}
@@ -308,33 +330,51 @@ function ProjectWorkspaceContent() {
 
         {/* Navigation Tabs inside Project */}
         {!previewClient && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
-            {[
-              { id: 'todos', label: 'To-Do Lists', icon: CheckSquare },
-              { id: 'messages', label: `Message Board (${project.messages.length})`, icon: MessageSquare },
-              { id: 'dates', label: `Key Dates (${project.milestones.length})`, icon: Calendar },
-              { id: 'docs', label: `Docs & Links (${project.docLinks.length})`, icon: FileText },
-              { id: 'team', label: `Deal Team (${project.dealTeam.length})`, icon: Users },
-              { id: 'calls', label: `Call Log (${project.callLog.length})`, icon: PhoneCall },
-            ].map((t) => {
-              const Icon = t.icon;
-              const active = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id as any)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#111111] text-white'
-                      : 'text-gray-600 hover:bg-gray-100'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              {[
+                { id: 'home', label: 'Project Home', icon: LayoutGrid },
+                { id: 'todos', label: 'To-Do Lists', icon: CheckSquare },
+                { id: 'messages', label: `Message Board (${project.messages.length})`, icon: MessageSquare },
+                { id: 'dates', label: `Key Dates (${project.milestones.length})`, icon: Calendar },
+                { id: 'docs', label: `Docs & Assets (${project.docLinks.length})`, icon: FileText },
+                {
+                  id: 'tours',
+                  label:
+                    project.type === 'residential_buyer'
+                      ? `Home Tours (${(project.homeTours || []).length})`
+                      : `Weekly Pulse (${(project.sellerPulses || []).length})`,
+                  icon: Home,
+                },
+                { id: 'team', label: `Deal Team (${project.dealTeam.length})`, icon: Users },
+                { id: 'calls', label: `Call Log (${project.callLog.length})`, icon: PhoneCall },
+              ].map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id as any)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${active
+                        ? 'bg-[#111111] text-white'
+                        : 'text-gray-600 hover:bg-gray-100'
+                      }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="hidden md:flex items-center gap-2 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                <Lock className="w-3 h-3" /> Team Only
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <Eye className="w-3 h-3" /> Client Sees
+              </span>
+            </div>
           </div>
         )}
       </div>
@@ -363,9 +403,9 @@ function ProjectWorkspaceContent() {
             </div>
             <div className="p-6 space-y-6">
               {clientPreviewData.todoLists.length === 0 &&
-              clientPreviewData.messages.length === 0 &&
-              clientPreviewData.milestones.length === 0 &&
-              clientPreviewData.docLinks.length === 0 ? (
+                clientPreviewData.messages.length === 0 &&
+                clientPreviewData.milestones.length === 0 &&
+                clientPreviewData.docLinks.length === 0 ? (
                 <div className="p-10 text-center text-sm text-gray-500 border-2 border-dashed border-gray-200 rounded-2xl">
                   Nothing is shared with the client yet! Flip any list, task, update, or date to{' '}
                   <strong className="text-emerald-700">Client Sees</strong> and it will appear here immediately.
@@ -403,6 +443,191 @@ function ProjectWorkspaceContent() {
           </div>
         ) : (
           <>
+            {activeTab !== 'home' && (
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('home')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 hover:border-[#D4AF37] text-xs font-bold text-gray-700 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Back to Project Home
+                </button>
+              </div>
+            )}
+
+            {/* BASECAMP 6-CARD PROJECT HOME HUB */}
+            {activeTab === 'home' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('todos')}
+                  className="text-left bg-white rounded-2xl border border-gray-200 hover:border-[#D4AF37] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#fdf8eb] text-[#9A7D3A] flex items-center justify-center">
+                        <CheckSquare className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold text-gray-400">
+                        {project.todoLists.reduce((a, l) => a + l.items.filter((i) => i.completed).length, 0)}/
+                        {project.todoLists.reduce((a, l) => a + l.items.length, 0)} done
+                      </span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-gray-900">To-Do Lists</h3>
+                    <div className="mt-2 space-y-1.5">
+                      {project.todoLists.slice(0, 2).map((l) => (
+                        <div key={l.id} className="text-xs text-gray-600 truncate">
+                          • {l.title} ({l.items.filter((i) => !i.completed).length} open)
+                        </div>
+                      ))}
+                      {project.todoLists.length === 0 && (
+                        <div className="text-xs text-gray-400">No lists yet — click to add</div>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#9A7D3A]">Open To-Dos →</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('messages')}
+                  className="text-left bg-white rounded-2xl border border-gray-200 hover:border-[#D4AF37] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                        <MessageSquare className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold text-gray-400">{project.messages.length} posts</span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-gray-900">Message Board</h3>
+                    <div className="mt-2 space-y-1.5">
+                      {project.messages.slice(0, 2).map((m) => (
+                        <div key={m.id} className="text-xs text-gray-600 truncate">
+                          • {m.title}
+                        </div>
+                      ))}
+                      {project.messages.length === 0 && (
+                        <div className="text-xs text-gray-400">Post client updates or team notes</div>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#9A7D3A]">Open Message Board →</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('dates')}
+                  className="text-left bg-white rounded-2xl border border-gray-200 hover:border-[#D4AF37] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <Calendar className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold text-gray-400">{project.milestones.length} dates</span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-gray-900">Key Dates &amp; Deadlines</h3>
+                    <div className="mt-2 space-y-1.5">
+                      {project.milestones.slice(0, 2).map((ms) => (
+                        <div key={ms.id} className="text-xs text-gray-600 truncate">
+                          • {ms.date}: {ms.title}
+                        </div>
+                      ))}
+                      {project.milestones.length === 0 && (
+                        <div className="text-xs text-gray-400">1-click standard closing timeline</div>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#9A7D3A]">Open Schedule →</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('docs')}
+                  className="text-left bg-white rounded-2xl border border-gray-200 hover:border-[#D4AF37] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                        <FileText className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold text-gray-400">{project.docLinks.length} files</span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-gray-900">Docs &amp; Asset Library</h3>
+                    <div className="mt-2 space-y-1.5">
+                      {project.docLinks.slice(0, 2).map((d) => (
+                        <div key={d.id} className="text-xs text-gray-600 truncate">
+                          • {d.title}
+                        </div>
+                      ))}
+                      {project.docLinks.length === 0 && (
+                        <div className="text-xs text-gray-400">Attach PDFs, links &amp; brand assets</div>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#9A7D3A]">Open Docs &amp; Assets →</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('tours')}
+                  className="text-left bg-white rounded-2xl border border-gray-200 hover:border-[#D4AF37] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
+                        <Home className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold text-gray-400">
+                        {project.type === 'residential_buyer'
+                          ? `${(project.homeTours || []).length} homes`
+                          : `${(project.sellerPulses || []).length} reports`}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-gray-900">
+                      {project.type === 'residential_buyer' ? 'Home Tour Scorecard' : 'Weekly Seller Pulse'}
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-2">
+                      {project.type === 'residential_buyer'
+                        ? 'Save homes toured and let your buyer rate favorites right in their portal.'
+                        : 'Share weekly showing counts, views, and buyer feedback in 1 click.'}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-[#9A7D3A]">Open Tracker →</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('calls')}
+                  className="text-left bg-white rounded-2xl border border-gray-200 hover:border-[#D4AF37] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center">
+                        <PhoneCall className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold text-gray-400">
+                        {project.callLog.length} calls · {project.dealTeam.length} contacts
+                      </span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-gray-900">Call Log &amp; Deal Team</h3>
+                    <div className="mt-2 space-y-1.5">
+                      {project.callLog.slice(0, 1).map((c) => (
+                        <div key={c.id} className="text-xs text-gray-600 truncate">
+                          • {c.note}
+                        </div>
+                      ))}
+                      {project.callLog.length === 0 && (
+                        <div className="text-xs text-gray-400">Private call notes + lender/title contacts</div>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#9A7D3A]">Open Call Log →</span>
+                </button>
+              </div>
+            )}
+
             {/* TAB 1: BASECAMP TO-DO LISTS */}
             {activeTab === 'todos' && (
               <div className="space-y-5">
@@ -462,11 +687,10 @@ function ProjectWorkspaceContent() {
                       <button
                         type="button"
                         onClick={() => setNewListVisible(!newListVisible)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                          newListVisible
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${newListVisible
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-amber-50 text-amber-800 border-amber-200'
-                        }`}
+                          }`}
                       >
                         {newListVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                         {newListVisible ? 'Client Can See List' : 'Team Only List'}
@@ -528,11 +752,10 @@ function ProjectWorkspaceContent() {
                                   visibleToClient: !list.visibleToClient,
                                 })
                               }
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                                list.visibleToClient
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${list.visibleToClient
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : 'bg-amber-50 text-amber-800 border-amber-200'
-                              }`}
+                                }`}
                             >
                               {list.visibleToClient ? (
                                 <>
@@ -647,11 +870,10 @@ function ProjectWorkspaceContent() {
                                       visibleToClient: !item.visibleToClient,
                                     })
                                   }
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
-                                    list.visibleToClient && item.visibleToClient
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${list.visibleToClient && item.visibleToClient
                                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                       : 'bg-amber-50 text-amber-800 border-amber-200'
-                                  }`}
+                                    }`}
                                   title={
                                     !list.visibleToClient
                                       ? 'Parent list is currently Team Only'
@@ -677,11 +899,10 @@ function ProjectWorkspaceContent() {
                                         clientCanCheck: !item.clientCanCheck,
                                       })
                                     }
-                                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                                      item.clientCanCheck
+                                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${item.clientCanCheck
                                         ? 'bg-blue-50 text-blue-700 border-blue-200'
                                         : 'bg-gray-50 text-gray-500 border-gray-200'
-                                    }`}
+                                      }`}
                                     title="Allow client to check this box in their portal"
                                   >
                                     {item.clientCanCheck ? '☑ Client Checks' : 'View Only'}
@@ -855,11 +1076,10 @@ function ProjectWorkspaceContent() {
                     <button
                       type="button"
                       onClick={() => setMsgVisible(!msgVisible)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                        msgVisible
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${msgVisible
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-amber-50 text-amber-800 border-amber-200'
-                      }`}
+                        }`}
                     >
                       {msgVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                       {msgVisible ? 'Client Can See Update' : 'Team Only Note'}
@@ -898,11 +1118,10 @@ function ProjectWorkspaceContent() {
                               visibleToClient: !m.visibleToClient,
                             })
                           }
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                            m.visibleToClient
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${m.visibleToClient
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : 'bg-amber-50 text-amber-800 border-amber-200'
-                          }`}
+                            }`}
                         >
                           {m.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                           {m.visibleToClient ? 'Client Sees' : 'Team Only'}
@@ -1016,11 +1235,10 @@ function ProjectWorkspaceContent() {
                     <button
                       type="button"
                       onClick={() => setMsVisible(!msVisible)}
-                      className={`p-2 rounded-xl border cursor-pointer ${
-                        msVisible
+                      className={`p-2 rounded-xl border cursor-pointer ${msVisible
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-amber-50 text-amber-800 border-amber-200'
-                      }`}
+                        }`}
                       title={msVisible ? 'Client Sees' : 'Team Only'}
                     >
                       {msVisible ? <Eye className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
@@ -1063,9 +1281,8 @@ function ProjectWorkspaceContent() {
                           </button>
                           <div className="min-w-0">
                             <div
-                              className={`text-sm font-bold ${
-                                ms.completed ? 'line-through text-gray-400' : 'text-gray-900'
-                              }`}
+                              className={`text-sm font-bold ${ms.completed ? 'line-through text-gray-400' : 'text-gray-900'
+                                }`}
                             >
                               {ms.title}
                             </div>
@@ -1085,11 +1302,10 @@ function ProjectWorkspaceContent() {
                                 visibleToClient: !ms.visibleToClient,
                               })
                             }
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
-                              ms.visibleToClient
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${ms.visibleToClient
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : 'bg-amber-50 text-amber-800 border-amber-200'
-                            }`}
+                              }`}
                           >
                             {ms.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                             {ms.visibleToClient ? 'Client Sees' : 'Team Only'}
@@ -1131,7 +1347,21 @@ function ProjectWorkspaceContent() {
                   }}
                   className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
                 >
-                  <h3 className="text-sm font-bold text-gray-900">Add Document or Resource Link</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-gray-900">Add Document or Resource Link</h3>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch('/api/assets');
+                        const data = await res.json();
+                        setBrandAssets(Array.isArray(data) ? data : []);
+                        setShowAssetPicker(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/60 text-[#9A7D3A] text-xs font-bold cursor-pointer"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" /> Pick From Brand Asset Library
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
                       type="text"
@@ -1163,11 +1393,10 @@ function ProjectWorkspaceContent() {
                     <button
                       type="button"
                       onClick={() => setDocVisible(!docVisible)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                        docVisible
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${docVisible
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-amber-50 text-amber-800 border-amber-200'
-                      }`}
+                        }`}
                     >
                       {docVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                       {docVisible ? 'Client Can See Link' : 'Team Only Link'}
@@ -1211,11 +1440,10 @@ function ProjectWorkspaceContent() {
                                 visibleToClient: !d.visibleToClient,
                               })
                             }
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
-                              d.visibleToClient
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${d.visibleToClient
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : 'bg-amber-50 text-amber-800 border-amber-200'
-                            }`}
+                              }`}
                           >
                             {d.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                             {d.visibleToClient ? 'Client Sees' : 'Team Only'}
@@ -1305,11 +1533,10 @@ function ProjectWorkspaceContent() {
                     <button
                       type="button"
                       onClick={() => setCtcVisible(!ctcVisible)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                        ctcVisible
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${ctcVisible
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-amber-50 text-amber-800 border-amber-200'
-                      }`}
+                        }`}
                     >
                       {ctcVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                       {ctcVisible ? 'Client Can See Contact' : 'Team Only Contact'}
@@ -1351,11 +1578,10 @@ function ProjectWorkspaceContent() {
                               visibleToClient: !c.visibleToClient,
                             })
                           }
-                          className={`p-1.5 rounded-lg border cursor-pointer ${
-                            c.visibleToClient
+                          className={`p-1.5 rounded-lg border cursor-pointer ${c.visibleToClient
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : 'bg-amber-50 text-amber-800 border-amber-200'
-                          }`}
+                            }`}
                         >
                           {c.visibleToClient ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                         </button>
@@ -1370,6 +1596,278 @@ function ProjectWorkspaceContent() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* TAB 5B: HOME TOUR SCORECARD & WEEKLY SELLER PULSE */}
+            {activeTab === 'tours' && (
+              <div className="space-y-5">
+                {project.type === 'residential_buyer' ? (
+                  <>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!tourAddress.trim()) return;
+                        await mutate({
+                          action: 'add_home_tour',
+                          address: tourAddress.trim(),
+                          price: tourPrice.trim() || undefined,
+                          dateVisited: tourDate,
+                          rating: tourRating,
+                          status: tourStatus,
+                          notes: tourNotes.trim() || undefined,
+                          visibleToClient: tourVisible,
+                        });
+                        setTourAddress('');
+                        setTourPrice('');
+                        setTourNotes('');
+                      }}
+                      className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
+                    >
+                      <h3 className="text-sm font-bold text-gray-900">Add a Home to Buyer Tour Scorecard</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input
+                          required
+                          type="text"
+                          value={tourAddress}
+                          onChange={(e) => setTourAddress(e.target.value)}
+                          placeholder="Address (e.g. 2410 Bayshore Blvd)"
+                          className="sm:col-span-2 px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                        />
+                        <input
+                          type="text"
+                          value={tourPrice}
+                          onChange={(e) => setTourPrice(e.target.value)}
+                          placeholder="Price (e.g. $1,250,000)"
+                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input
+                          type="date"
+                          value={tourDate}
+                          onChange={(e) => setTourDate(e.target.value)}
+                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                        />
+                        <select
+                          value={tourRating}
+                          onChange={(e) => setTourRating(Number(e.target.value) as any)}
+                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white"
+                        >
+                          {[5, 4, 3, 2, 1].map((n) => (
+                            <option key={n} value={n}>
+                              {n} Star{n > 1 ? 's' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={tourStatus}
+                          onChange={(e) => setTourStatus(e.target.value as any)}
+                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white"
+                        >
+                          <option value="Favorite">Favorite</option>
+                          <option value="Maybe">Maybe</option>
+                          <option value="Pass">Pass</option>
+                        </select>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={tourNotes}
+                        onChange={(e) => setTourNotes(e.target.value)}
+                        placeholder="Showing notes (pool, kitchen, layout, yard)..."
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                      />
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => setTourVisible(!tourVisible)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${tourVisible
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                        >
+                          {tourVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                          {tourVisible ? 'Client Can See & Rate' : 'Team Only'}
+                        </button>
+                        <button type="submit" className="px-5 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer">
+                          Save Home Tour
+                        </button>
+                      </div>
+                    </form>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {(project.homeTours || []).map((t) => (
+                        <div key={t.id} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-sm font-extrabold text-gray-900">{t.address}</div>
+                              <div className="text-xs text-gray-500">
+                                {t.price || 'Price TBD'} · Toured {t.dateVisited}
+                              </div>
+                            </div>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${t.status === 'Favorite'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : t.status === 'Maybe'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-gray-100 text-gray-600'
+                                }`}
+                            >
+                              {t.status}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 text-[#D4AF37]">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                              <Star key={i} className={`w-4 h-4 ${i < t.rating ? 'fill-[#D4AF37]' : 'text-gray-200'}`} />
+                            ))}
+                          </div>
+                          {t.notes && <p className="text-xs text-gray-600">{t.notes}</p>}
+                          <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                mutate({ action: 'update_home_tour', tourId: t.id, visibleToClient: !t.visibleToClient })
+                              }
+                              className="text-[11px] font-bold text-gray-600 hover:underline cursor-pointer"
+                            >
+                              {t.visibleToClient ? '👁 Shared with Client' : '🔒 Team Only'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => mutate({ action: 'delete_home_tour', tourId: t.id })}
+                              className="text-gray-300 hover:text-red-500 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await mutate({
+                          action: 'add_seller_pulse',
+                          weekOf: pulseWeek,
+                          showingsCount: pulseShowings,
+                          onlineViews: pulseViews,
+                          feedbackSummary: pulseFeedback,
+                          marketingActions: pulseActions,
+                          nextSteps: pulseNext,
+                          visibleToClient: pulseVisible,
+                        });
+                        setPulseFeedback('');
+                        setPulseActions('');
+                        setPulseNext('');
+                      }}
+                      className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
+                    >
+                      <h3 className="text-sm font-bold text-gray-900">Post Weekly Seller Marketing Pulse</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input
+                          type="text"
+                          value={pulseWeek}
+                          onChange={(e) => setPulseWeek(e.target.value)}
+                          placeholder="Week of..."
+                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={pulseShowings}
+                          onChange={(e) => setPulseShowings(Number(e.target.value))}
+                          placeholder="Showings this week"
+                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={pulseViews}
+                          onChange={(e) => setPulseViews(Number(e.target.value))}
+                          placeholder="Online views"
+                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                        />
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={pulseFeedback}
+                        onChange={(e) => setPulseFeedback(e.target.value)}
+                        placeholder="Showing & buyer feedback summary..."
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                      />
+                      <textarea
+                        rows={2}
+                        value={pulseActions}
+                        onChange={(e) => setPulseActions(e.target.value)}
+                        placeholder="Marketing actions completed (ads, email blast, open house)..."
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                      />
+                      <input
+                        type="text"
+                        value={pulseNext}
+                        onChange={(e) => setPulseNext(e.target.value)}
+                        placeholder="Next week's plan..."
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                      />
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => setPulseVisible(!pulseVisible)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${pulseVisible
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                        >
+                          {pulseVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                          {pulseVisible ? 'Client Can See Pulse' : 'Team Only'}
+                        </button>
+                        <button type="submit" className="px-5 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer">
+                          Save Weekly Pulse
+                        </button>
+                      </div>
+                    </form>
+
+                    <div className="space-y-3">
+                      {(project.sellerPulses || []).map((sp) => (
+                        <div key={sp.id} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="text-sm font-extrabold text-gray-900">{sp.weekOf}</div>
+                            <div className="flex items-center gap-2">
+                              <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">
+                                {sp.showingsCount} Showings · {sp.onlineViews ?? 0} Views
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => mutate({ action: 'delete_seller_pulse', pulseId: sp.id })}
+                                className="text-gray-300 hover:text-red-500 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                          {sp.feedbackSummary && (
+                            <p className="text-xs text-gray-700">
+                              <strong>Feedback:</strong> {sp.feedbackSummary}
+                            </p>
+                          )}
+                          {sp.marketingActions && (
+                            <p className="text-xs text-gray-700">
+                              <strong>Marketing Done:</strong> {sp.marketingActions}
+                            </p>
+                          )}
+                          {sp.nextSteps && (
+                            <p className="text-xs text-gray-700">
+                              <strong>Next Steps:</strong> {sp.nextSteps}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -1468,11 +1966,10 @@ function ProjectWorkspaceContent() {
                 <h2 className="text-xl font-bold text-gray-900">{selectedTodoObj.item.title}</h2>
                 <div className="flex flex-wrap items-center gap-2 mt-2">
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                      selectedTodoObj.list.visibleToClient && selectedTodoObj.item.visibleToClient
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${selectedTodoObj.list.visibleToClient && selectedTodoObj.item.visibleToClient
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         : 'bg-amber-50 text-amber-800 border-amber-200'
-                    }`}
+                      }`}
                   >
                     {selectedTodoObj.list.visibleToClient && selectedTodoObj.item.visibleToClient ? (
                       <>
@@ -1529,11 +2026,10 @@ function ProjectWorkspaceContent() {
                 {selectedTodoObj.item.comments.map((c) => (
                   <div
                     key={c.id}
-                    className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
-                      c.visibleToClient
+                    className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${c.visibleToClient
                         ? 'bg-white border-gray-200'
                         : 'bg-amber-50/70 border-amber-200'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-gray-900">
@@ -1554,11 +2050,10 @@ function ProjectWorkspaceContent() {
                                 commentId: c.id,
                               })
                             }
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
-                              c.visibleToClient
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${c.visibleToClient
                                 ? 'bg-emerald-50 text-emerald-700'
                                 : 'bg-amber-100 text-amber-900'
-                            }`}
+                              }`}
                           >
                             {c.visibleToClient ? (
                               <>
@@ -1613,11 +2108,10 @@ function ProjectWorkspaceContent() {
                 <button
                   type="button"
                   onClick={() => setCommentVisible(!commentVisible)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                    commentVisible
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${commentVisible
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       : 'bg-amber-50 text-amber-800 border-amber-200'
-                  }`}
+                    }`}
                 >
                   {commentVisible ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                   {commentVisible ? 'Reply Visible to Client' : 'Team Whisper (Hidden From Client)'}
@@ -1639,6 +2133,53 @@ function ProjectWorkspaceContent() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Brand Asset Library Picker Modal */}
+      {showAssetPicker && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowAssetPicker(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#111111] text-white flex items-center justify-between">
+              <h3 className="text-base font-bold">Pick From Brand Asset Library</h3>
+              <button type="button" onClick={() => setShowAssetPicker(false)} className="text-white/70 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 max-h-[60vh] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {brandAssets
+                .filter((a) => !a.isDirectory && a.url)
+                .map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => {
+                      setDocTitle(a.name);
+                      setDocUrl(`${window.location.origin}${a.url}`);
+                      setShowAssetPicker(false);
+                    }}
+                    className="p-3 rounded-xl border border-gray-200 hover:border-[#D4AF37] text-left flex items-center gap-3 cursor-pointer"
+                  >
+                    <FileText className="w-5 h-5 text-[#9A7D3A] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-gray-900 truncate">{a.name}</div>
+                      <div className="text-[11px] text-gray-400 truncate">{a.url}</div>
+                    </div>
+                  </button>
+                ))}
+              {brandAssets.filter((a) => !a.isDirectory && a.url).length === 0 && (
+                <p className="col-span-full text-xs text-gray-500 text-center py-8">
+                  No files in Brand Asset Library root yet. Upload files in <strong>Asset Library &amp; Photos</strong> first.
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1685,11 +2226,10 @@ function ProjectWorkspaceContent() {
                       key={st.id}
                       type="button"
                       onClick={() => mutate({ action: 'update_access', status: st.id })}
-                      className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                        project.access.status === st.id
+                      className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${project.access.status === st.id
                           ? st.cls
                           : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                      }`}
+                        }`}
                     >
                       {st.label}
                     </button>

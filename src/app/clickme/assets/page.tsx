@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { UploadCloud, Copy, Trash2, Image as ImageIcon, FileText, Check, Folder, FolderPlus, ChevronRight, ArrowLeft, Download, FolderInput, X, Sparkles } from 'lucide-react';
+import { UploadCloud, Copy, Trash2, Image as ImageIcon, FileText, Check, Folder, FolderPlus, ChevronRight, ArrowLeft, Download, FolderInput, X, Sparkles, Search, PenSquare } from 'lucide-react';
 
 interface Asset {
   id: string;
@@ -22,6 +22,8 @@ export default function AssetsLibrary() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [movingAsset, setMovingAsset] = useState<string | null>(null);
   const [moveDestination, setMoveDestination] = useState<string>('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'folders' | 'images' | 'docs'>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchAssets = async () => {
@@ -279,6 +281,41 @@ export default function AssetsLibrary() {
         </div>
       </div>
 
+      {/* Search & Filter Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search files & folders..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 bg-white text-sm"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'folders', label: 'Folders' },
+            { id: 'images', label: 'Images' },
+            { id: 'docs', label: 'Docs & PDFs' },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setTypeFilter(f.id as any)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                typeFilter === f.id
+                  ? 'bg-[#111111] text-white border-[#111111]'
+                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Breadcrumbs */}
       <div className="flex items-center gap-2 mb-6 text-sm font-semibold text-gray-600 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
         <button 
@@ -320,7 +357,17 @@ export default function AssetsLibrary() {
             </div>
           )}
 
-          {assets.map((asset) => (
+          {assets
+            .filter((asset) => {
+              if (searchTerm.trim() && !asset.name.toLowerCase().includes(searchTerm.toLowerCase())) {
+                return false;
+              }
+              if (typeFilter === 'folders') return asset.isDirectory;
+              if (typeFilter === 'images') return !asset.isDirectory && isImage(asset.type);
+              if (typeFilter === 'docs') return !asset.isDirectory && !isImage(asset.type);
+              return true;
+            })
+            .map((asset) => (
             <div key={asset.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-all group flex flex-col cursor-pointer" onClick={() => asset.isDirectory ? setCurrentPath([...currentPath, asset.name]) : null}>
               <div className="h-40 bg-gray-50 flex items-center justify-center relative p-4 border-b border-gray-100">
                 {asset.isDirectory ? (
@@ -377,12 +424,23 @@ export default function AssetsLibrary() {
                    </div>
                 )}
               </div>
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <p className="font-semibold text-sm truncate" title={asset.name}>{asset.name}</p>
-                <div className="flex justify-between items-center mt-2 text-xs text-gray-500 uppercase font-bold tracking-wider">
-                  <span>{asset.isDirectory ? 'Folder' : asset.type}</span>
-                  <span>{formatSize(asset.size)}</span>
+              <div className="p-4 flex-1 flex flex-col justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-sm truncate" title={asset.name}>{asset.name}</p>
+                  <div className="flex justify-between items-center mt-1 text-xs text-gray-500 uppercase font-bold tracking-wider">
+                    <span>{asset.isDirectory ? 'Folder' : asset.type}</span>
+                    <span>{formatSize(asset.size)}</span>
+                  </div>
                 </div>
+                {!asset.isDirectory && isImage(asset.type) && asset.url && (
+                  <Link
+                    href={`/clickme/marketing?tab=writer&image=${encodeURIComponent(asset.url)}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-[11px] font-bold transition-colors"
+                  >
+                    <PenSquare className="w-3 h-3" /> Use in Marketing
+                  </Link>
+                )}
               </div>
             </div>
           ))}

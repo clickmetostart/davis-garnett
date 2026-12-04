@@ -2,14 +2,24 @@ import { NextResponse } from 'next/server';
 import { getAgentSession } from '@/lib/auth';
 import {
   kv_getAllProjects,
+  kv_getCalendarEvents,
+  kv_getCmsPosts,
   kv_getLeads,
   kv_getListings,
+  kv_getQuickTodos,
   kv_getThreads,
 } from '@/lib/kv';
 
 export interface SearchHit {
   id: string;
-  group: 'Projects' | 'To-Dos & Milestones' | 'People (CRM)' | 'Listings' | 'Inbox';
+  group:
+    | 'Projects'
+    | 'To-Dos & Milestones'
+    | 'Calendar'
+    | 'People (CRM)'
+    | 'Listings'
+    | 'Marketing'
+    | 'Inbox';
   title: string;
   subtitle: string;
   badge?: string;
@@ -26,11 +36,14 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const q = (searchParams.get('q') || '').trim().toLowerCase();
 
-    const [projects, leads, listings, threads] = await Promise.all([
+    const [projects, leads, listings, threads, quickTodos, calEvents, cmsPosts] = await Promise.all([
       kv_getAllProjects(),
       kv_getLeads(),
       kv_getListings(),
       kv_getThreads(),
+      kv_getQuickTodos(),
+      kv_getCalendarEvents(),
+      kv_getCmsPosts(),
     ]);
 
     const hits: SearchHit[] = [];
@@ -122,6 +135,48 @@ export async function GET(req: Request) {
             href: `/clickme/communications`,
           });
         }
+      }
+    }
+
+    for (const qt of quickTodos) {
+      const qtHay = `${qt.title} ${qt.assignee}`.toLowerCase();
+      if (!q || qtHay.includes(q)) {
+        hits.push({
+          id: `qtodo-${qt.id}`,
+          group: 'To-Dos & Milestones',
+          title: qt.title,
+          subtitle: `Daily To-Do · ${qt.assignee}${qt.dueDate ? ` · Due ${qt.dueDate}` : ''}`,
+          badge: qt.completed ? 'Done' : 'Today',
+          href: '/clickme',
+        });
+      }
+    }
+
+    for (const ev of calEvents) {
+      const evHay = `${ev.title} ${ev.category} ${ev.notes || ''}`.toLowerCase();
+      if (!q || evHay.includes(q)) {
+        hits.push({
+          id: `cal-${ev.id}`,
+          group: 'Calendar',
+          title: ev.title,
+          subtitle: `${ev.date}${ev.time ? ` · ${ev.time}` : ''} · ${ev.category}`,
+          badge: ev.category,
+          href: '/clickme/schedule',
+        });
+      }
+    }
+
+    for (const post of cmsPosts) {
+      const postHay = `${post.title} ${post.excerpt} ${post.contentType}`.toLowerCase();
+      if (!q || postHay.includes(q)) {
+        hits.push({
+          id: `cms-${post.id}`,
+          group: 'Marketing',
+          title: post.title,
+          subtitle: `${post.contentType} · ${post.status}`,
+          badge: post.status,
+          href: '/clickme/marketing?tab=library',
+        });
       }
     }
 

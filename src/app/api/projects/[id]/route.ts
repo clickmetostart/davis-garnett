@@ -310,6 +310,58 @@ export async function PATCH(
       });
     } else if (action === 'delete_call_log') {
       project.callLog = project.callLog.filter((c) => c.id !== body.callId);
+    } else if (action === 'add_home_tour') {
+      const address = String(body.address || '').trim();
+      if (!address) return NextResponse.json({ error: 'Address required' }, { status: 400 });
+      if (!Array.isArray(project.homeTours)) project.homeTours = [];
+      const ratingNum = Math.min(5, Math.max(1, Number(body.rating || 4))) as 1 | 2 | 3 | 4 | 5;
+      project.homeTours.unshift({
+        id: makeId('tour'),
+        address,
+        price: body.price ? String(body.price).trim() : undefined,
+        dateVisited: body.dateVisited ? String(body.dateVisited).slice(0, 10) : now.slice(0, 10),
+        rating: ratingNum,
+        status:
+          body.status === 'Favorite' || body.status === 'Maybe' || body.status === 'Pass'
+            ? body.status
+            : 'Maybe',
+        notes: body.notes ? String(body.notes).trim() : undefined,
+        visibleToClient: Boolean(body.visibleToClient),
+        createdAt: now,
+      });
+    } else if (action === 'update_home_tour') {
+      const tour = (project.homeTours || []).find((t) => t.id === body.tourId);
+      if (!tour) return NextResponse.json({ error: 'Tour not found' }, { status: 404 });
+      if (body.visibleToClient !== undefined) tour.visibleToClient = Boolean(body.visibleToClient);
+      if (body.rating !== undefined) {
+        tour.rating = Math.min(5, Math.max(1, Number(body.rating))) as 1 | 2 | 3 | 4 | 5;
+      }
+      if (body.status === 'Favorite' || body.status === 'Maybe' || body.status === 'Pass') {
+        tour.status = body.status;
+      }
+      if (body.notes !== undefined) tour.notes = String(body.notes).trim() || undefined;
+    } else if (action === 'delete_home_tour') {
+      project.homeTours = (project.homeTours || []).filter((t) => t.id !== body.tourId);
+    } else if (action === 'add_seller_pulse') {
+      const weekOf = String(body.weekOf || '').trim() || `Week of ${now.slice(0, 10)}`;
+      if (!Array.isArray(project.sellerPulses)) project.sellerPulses = [];
+      project.sellerPulses.unshift({
+        id: makeId('pulse'),
+        weekOf,
+        showingsCount: Math.max(0, Number(body.showingsCount || 0)),
+        onlineViews: body.onlineViews !== undefined ? Math.max(0, Number(body.onlineViews)) : undefined,
+        feedbackSummary: String(body.feedbackSummary || '').trim(),
+        marketingActions: String(body.marketingActions || '').trim(),
+        nextSteps: String(body.nextSteps || '').trim(),
+        visibleToClient: Boolean(body.visibleToClient),
+        createdAt: now,
+      });
+    } else if (action === 'update_seller_pulse') {
+      const pulse = (project.sellerPulses || []).find((s) => s.id === body.pulseId);
+      if (!pulse) return NextResponse.json({ error: 'Seller pulse not found' }, { status: 404 });
+      if (body.visibleToClient !== undefined) pulse.visibleToClient = Boolean(body.visibleToClient);
+    } else if (action === 'delete_seller_pulse') {
+      project.sellerPulses = (project.sellerPulses || []).filter((s) => s.id !== body.pulseId);
     } else if (action === 'update_access') {
       if (body.status === 'active' || body.status === 'paused' || body.status === 'revoked') {
         project.access.status = body.status;

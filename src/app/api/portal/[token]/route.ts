@@ -223,6 +223,42 @@ export async function POST(
       );
     }
 
+    if (action === 'rate_home_tour') {
+      const tour = (project.homeTours || []).find((t) => t.id === body.tourId);
+      if (!tour || !tour.visibleToClient) {
+        return NextResponse.json({ error: 'Home tour not found.' }, { status: 404 });
+      }
+      if (body.rating !== undefined) {
+        tour.rating = Math.min(5, Math.max(1, Number(body.rating))) as 1 | 2 | 3 | 4 | 5;
+      }
+      if (body.status === 'Favorite' || body.status === 'Maybe' || body.status === 'Pass') {
+        tour.status = body.status;
+      }
+      if (body.notes !== undefined) {
+        tour.notes = String(body.notes).trim() || undefined;
+      }
+
+      const actorName = String(body.actorName || project.clientName || 'Client').trim();
+      const now = new Date().toISOString();
+      project.recentClientActivity.unshift({
+        id: makeId('act'),
+        type: 'tour_rated',
+        actorName,
+        summary: `${actorName} rated ${tour.address} (${tour.rating}/5 · ${tour.status})`,
+        targetUrl: `/clickme/projects/${project.id}?tab=tours`,
+        createdAt: now,
+      });
+      project.recentClientActivity = project.recentClientActivity.slice(0, 25);
+      project.access.lastClientVisitAt = now;
+      project.updatedAt = now;
+      await kv_saveProject(project);
+
+      return NextResponse.json(
+        { project: stripProjectForClient(project) },
+        { status: 200 }
+      );
+    }
+
     return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
   } catch (error) {
     console.error('POST /api/portal/[token] error:', error);

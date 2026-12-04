@@ -1,458 +1,1253 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useState, useCallback, Suspense } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  Sparkles,
+  Send,
+  Share2,
+  Mail,
+  BookOpen,
+  Copy,
+  Check,
+  ExternalLink,
+  Monitor,
+  Smartphone,
+  Download,
+  Calendar,
+  Trash2,
+  Plus,
+  Image as ImageIcon,
+  FolderOpen,
+  X,
+} from 'lucide-react';
+import type {
+  CmsContentType,
+  CmsPost,
+  DripCampaign,
+  SocialPlatformKey,
+  SocialPlatformPack,
+} from '@/types/cms';
 
-function MarketingEngineContent() {
+const CONTENT_TYPES: Array<{ id: CmsContentType; label: string }> = [
+  { id: 'guide', label: 'Guide' },
+  { id: 'qa', label: 'Q&A' },
+  { id: 'article', label: 'Article / Update' },
+  { id: 'event', label: 'Event' },
+  { id: 'listing_spotlight', label: 'Listing Post' },
+  { id: 'featured_listing', label: 'Featured Listing' },
+];
+
+const SOCIAL_PLATFORMS: Array<{
+  key: SocialPlatformKey;
+  name: string;
+  popupUrl: string;
+  steps: string[];
+}> = [
+  {
+    key: 'instagram',
+    name: 'Instagram',
+    popupUrl: 'https://www.instagram.com/',
+    steps: [
+      'Click "Open Instagram Popup" (stays logged into your own browser).',
+      'Tap "+" Create, upload your photo, and click "Copy Caption + Hashtags".',
+      'Paste, post natively for top reach, and drop the link in your first comment or bio.',
+    ],
+  },
+  {
+    key: 'facebook',
+    name: 'Facebook (Personal & Page)',
+    popupUrl: 'https://www.facebook.com/',
+    steps: [
+      'Click "Open Facebook Popup" in your logged-in browser.',
+      'Click "Copy Caption", paste into Create Post, and attach your photo.',
+      'Post natively, then paste the Link in the First Comment for better algorithm reach.',
+    ],
+  },
+  {
+    key: 'linkedin',
+    name: 'LinkedIn',
+    popupUrl: 'https://www.linkedin.com/feed/',
+    steps: [
+      'Open LinkedIn Popup and click "Start a post".',
+      'Click "Copy Caption" and attach your photo or flyer.',
+      'Post, then paste the full article link in the first comment.',
+    ],
+  },
+  {
+    key: 'google_business',
+    name: 'Google Business Profile',
+    popupUrl: 'https://business.google.com/',
+    steps: [
+      'Open Google Business Profile and click "Add Update".',
+      'Upload your photo and paste the copied update text.',
+      'Add the "Learn More" button link and publish.',
+    ],
+  },
+  {
+    key: 'nextdoor',
+    name: 'Nextdoor',
+    popupUrl: 'https://nextdoor.com/',
+    steps: [
+      'Open Nextdoor Popup and click "Post" in your neighborhood feed.',
+      'Paste the neighbor-friendly update and attach a photo.',
+      'Publish to reach nearby Tampa Bay homeowners directly.',
+    ],
+  },
+];
+
+function MarketingStudioInner() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'campaigns' | 'audiences' | 'templates'>('campaigns');
-  
-  // CRM Leads for Audience Mockup
-  const [crmLeads, setCrmLeads] = useState<any[]>([]);
-  const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
-  const [showCrmModal, setShowCrmModal] = useState(false);
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'writer' | 'social' | 'email' | 'library'>('writer');
 
-  // Listing Injection Mockup
-  const [allListings, setAllListings] = useState<any[]>([]);
-  const [isListingModalOpen, setIsListingModalOpen] = useState(false);
-  const [listingSearchQuery, setListingSearchQuery] = useState('');
-  const [emailListings, setEmailListings] = useState<any[]>([]);
+  // Shared loaded data
+  const [listings, setListings] = useState<any[]>([]);
+  const [posts, setPosts] = useState<CmsPost[]>([]);
+  const [drips, setDrips] = useState<DripCampaign[]>([]);
+  const [leads, setLeads] = useState<any[]>([]);
+  const [labels, setLabels] = useState<string[]>([]);
 
-  // Create Campaign Modal Mockup
-  const [showCreateCampaignModal, setShowCreateCampaignModal] = useState(false);
-  const [campaignListings, setCampaignListings] = useState<any[]>([]);
+  // Tab 1: Writer State
+  const [entryMode, setEntryMode] = useState<'topic' | 'rough_notes' | 'listing'>('topic');
+  const [contentType, setContentType] = useState<CmsContentType>('article');
+  const [agentVoice, setAgentVoice] = useState('Mark Davis & Rachael Garnett');
+  const [topic, setTopic] = useState('');
+  const [roughNotes, setRoughNotes] = useState('');
+  const [selectedListingId, setSelectedListingId] = useState('');
+  const [generating, setGenerating] = useState(false);
 
-  useEffect(() => {
-    fetch('/api/leads')
-      .then(res => res.json())
-      .then(data => {
-        if (data.leads) setCrmLeads(data.leads);
-      })
-      .catch(console.error);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [postTitle, setPostTitle] = useState('');
+  const [postSlug, setPostSlug] = useState('');
+  const [postExcerpt, setPostExcerpt] = useState('');
+  const [postBody, setPostBody] = useState('');
+  const [heroImage, setHeroImage] = useState('');
+  const [scheduledDate, setScheduledDate] = useState('');
+  const [alsoFeatureListing, setAlsoFeatureListing] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [savingPost, setSavingPost] = useState(false);
+  const [saveNotice, setSaveNotice] = useState('');
 
-    fetch('/api/listings')
-      .then(res => res.json())
-      .then(data => {
-        if (data.listings) setAllListings(data.listings);
-      })
-      .catch(console.error);
+  // Asset Picker Modal
+  const [showAssetPicker, setShowAssetPicker] = useState(false);
+  const [brandAssets, setBrandAssets] = useState<any[]>([]);
+
+  // Tab 2: Social Launchpad State
+  const [socialPacks, setSocialPacks] = useState<Partial<Record<SocialPlatformKey, SocialPlatformPack>>>({});
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Tab 3: Branded Email & Drips State
+  const [emailMode, setEmailMode] = useState<'quick' | 'segment' | 'drip'>('quick');
+  const [senderAgent, setSenderAgent] = useState<'both' | 'mark' | 'rachael'>('both');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailHeading, setEmailHeading] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailCtaLabel, setEmailCtaLabel] = useState('Visit Davis & Garnett');
+  const [emailCtaUrl, setEmailCtaUrl] = useState('https://www.davisgarnettsells.com');
+  const [quickRecipients, setQuickRecipients] = useState('');
+  const [segmentLabel, setSegmentLabel] = useState('All Leads');
+  const [emailPreviewHtml, setEmailPreviewHtml] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailStatusMsg, setEmailStatusMsg] = useState('');
+
+  // New Drip Campaign State
+  const [newDripName, setNewDripName] = useState('');
+  const [newDripAudience, setNewDripAudience] = useState('All Leads');
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [listRes, postRes, dripRes, leadRes, lblRes] = await Promise.all([
+        fetch('/api/listings').then((r) => r.json()).catch(() => []),
+        fetch('/api/marketing/content').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/marketing/drips').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/leads').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/labels').then((r) => r.json()).catch(() => ({})),
+      ]);
+      setListings(Array.isArray(listRes) ? listRes : []);
+      setPosts(Array.isArray(postRes?.posts) ? postRes.posts : []);
+      setDrips(Array.isArray(dripRes?.drips) ? dripRes.drips : []);
+      setLeads(Array.isArray(leadRes?.leads) ? leadRes.leads : []);
+      setLabels(Array.isArray(lblRes?.labels) ? lblRes.labels : []);
+    } catch (e) {
+      console.error(e);
+    }
   }, []);
 
-  const handleSelectLead = (id: string) => {
-    if (selectedLeads.includes(id)) {
-      setSelectedLeads(selectedLeads.filter(l => l !== id));
-    } else {
-      setSelectedLeads([...selectedLeads, id]);
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  // Sync URL query params (?tab=, ?fromListing=, ?image=)
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'writer' || t === 'social' || t === 'email' || t === 'library') {
+      setActiveTab(t);
+    }
+    const img = searchParams.get('image');
+    if (img) {
+      setHeroImage(img);
+    }
+    const fromListing = searchParams.get('fromListing');
+    if (fromListing && listings.length > 0) {
+      const found = listings.find((l) => String(l.id) === String(fromListing));
+      if (found) {
+        setEntryMode('listing');
+        setContentType('listing_spotlight');
+        setSelectedListingId(String(found.id));
+        if (!postTitle) {
+          setPostTitle(found.title || found.streetAddress || 'Featured Listing');
+        }
+        if (!heroImage && found.images?.[0]?.url) {
+          setHeroImage(found.images[0].url);
+        }
+      }
+    }
+  }, [searchParams, listings]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refreshEmailPreview = useCallback(async () => {
+    try {
+      const res = await fetch('/api/marketing/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'preview',
+          subject: emailSubject || postTitle || 'Davis & Garnett Update',
+          heading: emailHeading || emailSubject || postTitle || 'Davis & Garnett Update',
+          bodyText: emailBody || postBody.replace(/## /g, '') || 'Hello! Wanted to share a quick update with you.',
+          ctaLabel: emailCtaLabel,
+          ctaUrl: emailCtaUrl,
+          senderAgent,
+        }),
+      });
+      const d = await res.json();
+      if (d?.html) setEmailPreviewHtml(d.html);
+    } catch (e) {
+      console.error(e);
+    }
+  }, [emailSubject, emailHeading, emailBody, emailCtaLabel, emailCtaUrl, senderAgent, postTitle, postBody]);
+
+  useEffect(() => {
+    if (activeTab === 'email') {
+      refreshEmailPreview();
+    }
+  }, [activeTab, refreshEmailPreview]);
+
+  const handleGenerateAi = async () => {
+    setGenerating(true);
+    setSaveNotice('');
+    try {
+      const listingObj = listings.find((l) => String(l.id) === String(selectedListingId)) || null;
+      const res = await fetch('/api/marketing/ai-draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: entryMode,
+          contentType,
+          topic,
+          roughNotes,
+          listing: listingObj,
+          agentVoice,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.draft) {
+        const d = data.draft;
+        setPostTitle(d.title || '');
+        setPostSlug(d.slug || '');
+        setPostExcerpt(d.excerpt || '');
+        setPostBody(d.bodyMarkdown || '');
+        setEmailSubject(d.emailSubject || d.title || '');
+        setEmailHeading(d.title || '');
+        setEmailBody(d.emailBody || d.excerpt || '');
+        if (listingObj?.images?.[0]?.url && !heroImage) {
+          setHeroImage(listingObj.images[0].url);
+        }
+        if (d.social) {
+          setSocialPacks(d.social);
+        }
+        setSaveNotice(`AI draft ready (${data.provider === 'template' ? 'Instant Studio Template' : data.provider})! Edit anything below.`);
+      }
+    } finally {
+      setGenerating(false);
     }
   };
 
-  const TabButton = ({ id, label, icon }: { id: typeof activeTab, label: string, icon: React.ReactNode }) => (
-    <button
-      onClick={() => setActiveTab(id)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.5rem',
-        padding: '0.8rem 1.5rem',
-        background: activeTab === id ? '#eff6ff' : 'transparent',
-        color: activeTab === id ? '#2563eb' : '#6b7280',
-        border: 'none',
-        borderBottom: `2px solid ${activeTab === id ? '#2563eb' : 'transparent'}`,
-        fontWeight: activeTab === id ? 700 : 500,
-        cursor: 'pointer',
-        fontSize: '0.95rem',
-        transition: 'all 0.2s'
-      }}
-    >
-      {icon}
-      {label}
-    </button>
-  );
+  const handleSavePost = async (status: 'draft' | 'scheduled' | 'published') => {
+    if (!postTitle.trim()) {
+      setSaveNotice('Please add a title before saving.');
+      return;
+    }
+    setSavingPost(true);
+    setSaveNotice('');
+    try {
+      const res = await fetch('/api/marketing/content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingId,
+          title: postTitle.trim(),
+          slug: postSlug.trim() || undefined,
+          contentType,
+          status,
+          scheduledFor: status === 'scheduled' ? scheduledDate || new Date().toISOString().slice(0, 10) : undefined,
+          authorName: agentVoice,
+          excerpt: postExcerpt.trim(),
+          bodyMarkdown: postBody.trim(),
+          heroImage: heroImage.trim() || undefined,
+          linkedListingId: selectedListingId || undefined,
+          alsoFeatureListing,
+          emailSubject,
+          emailBody,
+          social: socialPacks,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.post) {
+        setEditingId(data.post.id);
+        setPostSlug(data.post.slug);
+        setEmailCtaUrl(`${window.location.origin}/insights/${data.post.slug}`);
+        await loadAll();
+        setSaveNotice(
+          status === 'published'
+            ? `Published live at /insights/${data.post.slug}!`
+            : status === 'scheduled'
+            ? `Scheduled on Master Calendar for ${data.post.scheduledFor}!`
+            : 'Saved to Published Library as Draft.'
+        );
+      }
+    } finally {
+      setSavingPost(false);
+    }
+  };
+
+  const copyText = (key: string, val: string) => {
+    navigator.clipboard.writeText(val);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 1800);
+  };
+
+  const handleSendEmail = async (sendMode: 'test' | 'quick' | 'segment') => {
+    setSendingEmail(true);
+    setEmailStatusMsg('');
+    try {
+      const res = await fetch('/api/marketing/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: sendMode,
+          subject: emailSubject || postTitle || 'Davis & Garnett Update',
+          heading: emailHeading || emailSubject || postTitle || 'Davis & Garnett Update',
+          bodyText: emailBody || postBody.replace(/## /g, ''),
+          ctaLabel: emailCtaLabel,
+          ctaUrl: emailCtaUrl,
+          senderAgent,
+          recipients: quickRecipients,
+          segmentLabel,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEmailStatusMsg(data.error || 'Could not send email.');
+      } else {
+        setEmailStatusMsg(
+          data.mocked
+            ? `Preview send simulated for ${data.sentCount} recipient(s) (Gmail OAuth env not active locally).`
+            : `Sent branded email to ${data.sentCount} recipient(s)!`
+        );
+      }
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const handleCreateDrip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDripName.trim()) return;
+    const res = await fetch('/api/marketing/drips', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: newDripName.trim(), audienceLabel: newDripAudience }),
+    });
+    if (res.ok) {
+      setNewDripName('');
+      loadAll();
+    }
+  };
+
+  const toggleDripStatus = async (drip: DripCampaign) => {
+    await fetch('/api/marketing/drips', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: drip.id,
+        status: drip.status === 'active' ? 'paused' : 'active',
+      }),
+    });
+    loadAll();
+  };
+
+  const switchTab = (tab: 'writer' | 'social' | 'email' | 'library') => {
+    setActiveTab(tab);
+    router.push(`/clickme/marketing?tab=${tab}`);
+  };
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#f9fafb', height: '100vh', fontFamily: "'Inter', sans-serif" }}>
-      {/* Header */}
-      <div style={{ padding: '1.5rem 2rem', background: '#fff', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+    <div className="p-5 sm:p-8 max-w-[1440px] mx-auto space-y-6">
+      {/* Studio Header + Clear 4-Tab Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#111827' }}>Marketing Engine</h1>
-          <p style={{ margin: '0.25rem 0 0 0', color: '#6b7280', fontSize: '0.9rem' }}>Automated Drip Campaigns & Lead Nurturing</p>
+          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block mb-1">
+            All-In-One Content, Email &amp; Social
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+            Marketing Studio
+          </h1>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Write or polish with AI, preview live, publish to your site, share natively on social, and send branded Davis &amp; Garnett emails.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 bg-white border border-gray-200 rounded-2xl p-1.5 shadow-xs">
+          {[
+            { id: 'writer', label: '1. Write & Publish', icon: Sparkles },
+            { id: 'social', label: '2. Social Launchpad', icon: Share2 },
+            { id: 'email', label: '3. Branded Emails & Drips', icon: Mail },
+            { id: 'library', label: `4. Saved Library (${posts.length})`, icon: BookOpen },
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => switchTab(t.id as any)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  active ? 'bg-[#111111] text-[#D4AF37]' : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {t.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', padding: '0 2rem', background: '#fff', borderBottom: '1px solid #e5e7eb' }}>
-        <TabButton id="campaigns" label="Drip Campaigns" icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>} />
-        <TabButton id="audiences" label="Audience Lists" icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>} />
-        <TabButton id="templates" label="Email Builder" icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>} />
-      </div>
+      {/* TAB 1: WRITE & PUBLISH */}
+      {activeTab === 'writer' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+          {/* Left Editor */}
+          <div className="xl:col-span-7 space-y-5">
+            {/* Step A: Pick How to Start */}
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-gray-500">
+                Step 1 — How do you want to start?
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: 'topic', label: 'Give AI a Topic' },
+                  { id: 'rough_notes', label: 'Polish Rough Notes' },
+                  { id: 'listing', label: 'Pick a Listing' },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setEntryMode(m.id as any)}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      entryMode === m.id
+                        ? 'bg-[#111111] text-white border-[#111111]'
+                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-[#D4AF37]'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '2rem' }}>
-        
-        {/* --- CAMPAIGNS VIEW --- */}
-        {activeTab === 'campaigns' && (
-          <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#111827', margin: 0 }}>Active Campaigns</h2>
-              <button onClick={() => setShowCreateCampaignModal(true)} style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem' }}>+ Create Campaign</button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '2rem' }}>
-              {/* Campaign List */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <div style={{ background: '#fff', border: '2px solid #2563eb', borderRadius: '12px', padding: '1.5rem', boxShadow: '0 4px 6px -1px rgba(37,99,235,0.1)', cursor: 'pointer' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#111827' }}>Commercial Investors (Tampa)</h3>
-                    <span style={{ background: '#dcfce7', color: '#166534', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 700 }}>Running</span>
-                  </div>
-                  <p style={{ margin: '0 0 1rem 0', color: '#6b7280', fontSize: '0.85rem' }}>Audience: High Net-Worth List</p>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, color: '#4b5563' }}>
-                    <span>Open Rate: 42%</span>
-                    <span>Clicks: 18%</span>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-gray-500 mb-1">
+                    Post Type
+                  </label>
+                  <select
+                    value={contentType}
+                    onChange={(e) => setContentType(e.target.value as CmsContentType)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
+                  >
+                    {CONTENT_TYPES.map((ct) => (
+                      <option key={ct.id} value={ct.id}>
+                        {ct.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-
-                <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1.5rem', cursor: 'pointer' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#111827' }}>First-Time Buyers Drip</h3>
-                    <span style={{ background: '#fef3c7', color: '#92400e', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 700 }}>Paused</span>
-                  </div>
-                  <p style={{ margin: '0 0 1rem 0', color: '#6b7280', fontSize: '0.85rem' }}>Audience: New Web Leads</p>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, color: '#4b5563' }}>
-                    <span>Open Rate: 28%</span>
-                    <span>Clicks: 5%</span>
-                  </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-gray-500 mb-1">
+                    Advisor Voice
+                  </label>
+                  <select
+                    value={agentVoice}
+                    onChange={(e) => setAgentVoice(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
+                  >
+                    <option value="Mark Davis & Rachael Garnett">Mark &amp; Rachael (Team)</option>
+                    <option value="Mark Davis">Mark Davis</option>
+                    <option value="Rachael Garnett">Rachael Garnett</option>
+                  </select>
                 </div>
               </div>
 
-              {/* Campaign Workflow Visualizer */}
-              <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: '16px', padding: '2rem', boxShadow: '0 4px 10px rgba(0,0,0,0.02)' }}>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: '0 0 1.5rem 0', color: '#111827' }}>Workflow: Commercial Investors</h3>
-                
-                <div style={{ position: 'relative', paddingLeft: '2rem' }}>
-                  {/* Vertical Line */}
-                  <div style={{ position: 'absolute', left: '7px', top: '20px', bottom: '20px', width: '2px', background: '#e5e7eb', zIndex: 1 }}></div>
-                  
-                  {/* Step 1 */}
-                  <div style={{ position: 'relative', marginBottom: '2rem', zIndex: 2 }}>
-                    <div style={{ position: 'absolute', left: '-2rem', width: '16px', height: '16px', borderRadius: '50%', background: '#2563eb', border: '3px solid #eff6ff', top: '5px' }}></div>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '0.2rem' }}>Day 1: Trigger</div>
-                    <div style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '1rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                      <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#dbeafe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 700, color: '#111827' }}>Email: Intro & Market Report</div>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>Template: "Tampa Q3 Commercial Insights"</div>
-                      </div>
-                    </div>
-                  </div>
+              {entryMode === 'topic' && (
+                <input
+                  type="text"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder="Type any topic (e.g., Why Carrollwood homes are moving fast this spring)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                />
+              )}
 
-                  {/* Step 2 */}
-                  <div style={{ position: 'relative', marginBottom: '2rem', zIndex: 2 }}>
-                    <div style={{ position: 'absolute', left: '-2rem', width: '16px', height: '16px', borderRadius: '50%', background: '#10b981', border: '3px solid #ecfdf5', top: '5px' }}></div>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '0.2rem' }}>Day 3: Follow Up</div>
-                    <div style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '1rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                      <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#d1fae5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 700, color: '#111827' }}>SMS Text Message</div>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>"Hi [Name], Mark Davis here..."</div>
-                      </div>
-                    </div>
-                  </div>
+              {entryMode === 'rough_notes' && (
+                <textarea
+                  rows={3}
+                  value={roughNotes}
+                  onChange={(e) => setRoughNotes(e.target.value)}
+                  placeholder="Type 2 messy sentences from your phone (e.g., Just closed on a waterfront lot in Apollo Beach, buyers had 3 offers, here is what made theirs win...)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                />
+              )}
 
-                  {/* Step 3 */}
-                  <div style={{ position: 'relative', zIndex: 2 }}>
-                    <div style={{ position: 'absolute', left: '-2rem', width: '16px', height: '16px', borderRadius: '50%', background: '#f59e0b', border: '3px solid #fffbeb', top: '5px' }}></div>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '0.2rem' }}>Day 7: Value Add</div>
-                    <div style={{ background: '#f9fafb', border: '1px dashed #d1d5db', borderRadius: '8px', padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <button style={{ background: 'transparent', border: 'none', color: '#6b7280', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                        Add Next Action
-                      </button>
-                    </div>
-                  </div>
+              {entryMode === 'listing' && (
+                <div className="space-y-2">
+                  <select
+                    value={selectedListingId}
+                    onChange={(e) => {
+                      setSelectedListingId(e.target.value);
+                      const found = listings.find((l) => String(l.id) === e.target.value);
+                      if (found?.images?.[0]?.url) setHeroImage(found.images[0].url);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
+                  >
+                    <option value="">Choose one of your listings...</option>
+                    {listings.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.title} ({l.askingPrice || l.askingRent || l.city})
+                      </option>
+                    ))}
+                  </select>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={alsoFeatureListing}
+                      onChange={(e) => setAlsoFeatureListing(e.target.checked)}
+                    />
+                    Also mark this listing as Featured on the website when published
+                  </label>
                 </div>
-              </div>
-            </div>
-          </div>
-        )}
+              )}
 
-        {/* --- AUDIENCES VIEW --- */}
-        {activeTab === 'audiences' && (
-          <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#111827', margin: 0 }}>Audience Lists</h2>
-              <button 
-                onClick={() => setShowCrmModal(true)}
-                style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+              <button
+                type="button"
+                onClick={handleGenerateAi}
+                disabled={generating}
+                className="w-full py-3 rounded-xl bg-[#D4AF37] text-[#111111] hover:bg-[#111111] hover:text-white font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                Import from CRM
+                <Sparkles className="w-4 h-4" />
+                {generating ? 'Writing Article, Email & All 5 Social Posts...' : 'Generate Full Post + Email + Social With AI'}
               </button>
             </div>
 
-            <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead style={{ background: '#f3f4f6' }}>
-                  <tr>
-                    <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase' }}>List Name</th>
-                    <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase' }}>Subscribers</th>
-                    <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase' }}>Open Rate</th>
-                    <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase' }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr style={{ borderTop: '1px solid #e5e7eb' }}>
-                    <td style={{ padding: '1rem', fontWeight: 700, color: '#111827' }}>High Net-Worth Commercial</td>
-                    <td style={{ padding: '1rem', color: '#4b5563' }}>412</td>
-                    <td style={{ padding: '1rem', color: '#4b5563' }}>38.5%</td>
-                    <td style={{ padding: '1rem' }}><span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700 }}>Active</span></td>
-                  </tr>
-                  <tr style={{ borderTop: '1px solid #e5e7eb' }}>
-                    <td style={{ padding: '1rem', fontWeight: 700, color: '#111827' }}>Website Leads (Bayshore)</td>
-                    <td style={{ padding: '1rem', color: '#4b5563' }}>89</td>
-                    <td style={{ padding: '1rem', color: '#4b5563' }}>22.1%</td>
-                    <td style={{ padding: '1rem' }}><span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700 }}>Active</span></td>
-                  </tr>
-                </tbody>
-              </table>
+            {/* Step B: Edit & Publish */}
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-gray-500">
+                  Step 2 — Review, Tweak &amp; Publish
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch('/api/assets');
+                    const data = await res.json();
+                    setBrandAssets(Array.isArray(data) ? data : []);
+                    setShowAssetPicker(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] text-xs font-bold cursor-pointer"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" /> Pick Hero Photo From Assets
+                </button>
+              </div>
+
+              <input
+                type="text"
+                value={postTitle}
+                onChange={(e) => setPostTitle(e.target.value)}
+                placeholder="Headline / Title..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-base font-bold"
+              />
+              <input
+                type="text"
+                value={postExcerpt}
+                onChange={(e) => setPostExcerpt(e.target.value)}
+                placeholder="Short 1-sentence summary..."
+                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+              <input
+                type="text"
+                value={heroImage}
+                onChange={(e) => setHeroImage(e.target.value)}
+                placeholder="Hero Photo URL (optional — or click Pick From Assets above)"
+                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs"
+              />
+              <textarea
+                rows={9}
+                value={postBody}
+                onChange={(e) => setPostBody(e.target.value)}
+                placeholder="Article body (use ## for section headings)..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm leading-relaxed"
+              />
+
+              {saveNotice && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex flex-wrap items-center justify-between gap-2">
+                  <span>{saveNotice}</span>
+                  {postSlug && (
+                    <Link
+                      href={`/insights/${postSlug}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 underline"
+                    >
+                      View Live Page <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={savingPost}
+                  onClick={() => handleSavePost('draft')}
+                  className="px-4 py-2.5 rounded-xl border border-gray-200 hover:border-black text-xs font-bold cursor-pointer"
+                >
+                  Save Draft
+                </button>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    value={scheduledDate}
+                    onChange={(e) => setScheduledDate(e.target.value)}
+                    className="px-2.5 py-2 rounded-xl border border-gray-200 text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingPost}
+                    onClick={() => handleSavePost('scheduled')}
+                    className="inline-flex items-center gap-1 px-3.5 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Calendar className="w-3.5 h-3.5" /> Schedule
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingPost}
+                  onClick={() => handleSavePost('published')}
+                  className="ml-auto px-5 py-2.5 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-extrabold transition-colors cursor-pointer"
+                >
+                  Publish Live Now
+                </button>
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => switchTab('social')}
+                  className="px-3.5 py-2 rounded-xl bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] text-xs font-bold cursor-pointer"
+                >
+                  Next: Share on Social →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!emailSubject) setEmailSubject(postTitle);
+                    if (!emailHeading) setEmailHeading(postTitle);
+                    if (!emailBody) setEmailBody(postBody.replace(/## /g, ''));
+                    if (postSlug) setEmailCtaUrl(`${window.location.origin}/insights/${postSlug}`);
+                    switchTab('email');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold cursor-pointer"
+                >
+                  Next: Turn Into Branded Email →
+                </button>
+              </div>
             </div>
           </div>
-        )}
 
-        {/* --- TEMPLATES VIEW --- */}
-        {activeTab === 'templates' && (
-          <div style={{ height: '100%', display: 'flex', gap: '2rem' }}>
-            {/* Sidebar Blocks */}
-            <div style={{ width: '250px', background: '#fff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#111827' }}>Content Blocks</h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: '#6b7280' }}>Drag and drop elements.</p>
-              
-              <div style={{ background: '#f9fafb', border: '1px dashed #d1d5db', padding: '1rem', borderRadius: '8px', textAlign: 'center', fontSize: '0.9rem', fontWeight: 600, color: '#4b5563', cursor: 'grab' }}>Heading</div>
-              <div style={{ background: '#f9fafb', border: '1px dashed #d1d5db', padding: '1rem', borderRadius: '8px', textAlign: 'center', fontSize: '0.9rem', fontWeight: 600, color: '#4b5563', cursor: 'grab' }}>Text Paragraph</div>
-              <div style={{ background: '#f9fafb', border: '1px dashed #d1d5db', padding: '1rem', borderRadius: '8px', textAlign: 'center', fontSize: '0.9rem', fontWeight: 600, color: '#4b5563', cursor: 'grab', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg> Image
+          {/* Right: True Live Desktop / Mobile Preview */}
+          <div className="xl:col-span-5 space-y-3">
+            <div className="flex items-center justify-between bg-white rounded-2xl border border-gray-200 px-4 py-2.5">
+              <span className="text-xs font-bold text-gray-700">Live Website Preview</span>
+              <div className="inline-flex bg-gray-100 rounded-lg p-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice('desktop')}
+                  className={`p-1.5 rounded cursor-pointer ${previewDevice === 'desktop' ? 'bg-white shadow-xs' : 'text-gray-500'}`}
+                >
+                  <Monitor className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice('mobile')}
+                  className={`p-1.5 rounded cursor-pointer ${previewDevice === 'mobile' ? 'bg-white shadow-xs' : 'text-gray-500'}`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                </button>
               </div>
-              <div style={{ background: '#f9fafb', border: '1px dashed #d1d5db', padding: '1rem', borderRadius: '8px', textAlign: 'center', fontSize: '0.9rem', fontWeight: 600, color: '#4b5563', cursor: 'grab' }}>Call to Action Button</div>
-              <div style={{ background: '#f9fafb', border: '1px dashed #d1d5db', padding: '1rem', borderRadius: '8px', textAlign: 'center', fontSize: '0.9rem', fontWeight: 600, color: '#4b5563', cursor: 'grab' }}>Divider</div>
-              <div 
-                onClick={() => setIsListingModalOpen(true)}
-                style={{ background: '#eff6ff', border: '1px dashed #2563eb', padding: '1rem', borderRadius: '8px', textAlign: 'center', fontSize: '0.9rem', fontWeight: 600, color: '#1d4ed8', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+            </div>
+
+            <div className="bg-[#f5f3ef] rounded-2xl border border-gray-200 p-4 flex justify-center">
+              <div
+                className={`bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden transition-all ${
+                  previewDevice === 'mobile' ? 'w-[340px]' : 'w-full'
+                }`}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg> Property Listing
-              </div>
-            </div>
-
-            {/* Email Canvas Mockup */}
-            <div style={{ flex: 1, background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: '12px', display: 'flex', justifyContent: 'center', padding: '2rem', overflowY: 'auto' }}>
-              <div style={{ width: '100%', maxWidth: '600px', background: '#fff', borderRadius: '8px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-                {/* Email Header */}
-                <div style={{ background: '#111827', padding: '2rem', textAlign: 'center' }}>
-                  <img src="/clickme-life-logo-medium.png" alt="Logo" style={{ height: '30px', filter: 'brightness(0) invert(1)' }} />
+                <div className="bg-[#0A1628] text-white px-5 py-3 border-b-2 border-[#D4AF37] text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">
+                  Davis &amp; Garnett · {contentType.replace('_', ' ')}
                 </div>
-                {/* Email Body */}
-                <div style={{ padding: '3rem 2rem' }}>
-                  <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#111827', marginTop: 0, marginBottom: '1rem' }}>Tampa Bay Commercial Real Estate Update</h1>
-                  <p style={{ fontSize: '1rem', lineHeight: '1.6', color: '#4b5563' }}>Hi {'{{first_name}}'},</p>
-                  <p style={{ fontSize: '1rem', lineHeight: '1.6', color: '#4b5563' }}>I wanted to share our latest Q3 insights regarding the waterfront zoning changes happening in downtown St. Pete. There are a few off-market opportunities you might be interested in.</p>
-                  
-                  <div style={{ width: '100%', height: '200px', background: '#e5e7eb', borderRadius: '8px', margin: '2rem 0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ca3af' }}>
-                    [ Image Block ]
-                  </div>
-
-                  {emailListings.map((listing: any, idx) => (
-                    <div key={idx} style={{ border: '1px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden', margin: '2rem 0' }}>
-                      <div style={{ width: '100%', height: '180px', background: '#e5e7eb', backgroundImage: listing.images && listing.images[0] ? `url(${listing.images[0].url})` : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }}></div>
-                      <div style={{ padding: '1.5rem', textAlign: 'center' }}>
-                        <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.25rem', fontWeight: 800, color: '#111827' }}>{listing.streetAddress}</h3>
-                        <p style={{ margin: '0 0 1rem 0', color: '#6b7280', fontSize: '0.95rem' }}>{listing.city}, {listing.state} &bull; {listing.askingPrice || listing.askingRent}</p>
-                        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '1.5rem', fontSize: '0.9rem', color: '#4b5563', fontWeight: 600 }}>
-                          <span>{listing.bedrooms || 0} Beds</span>
-                          <span>{listing.bathrooms || 0} Baths</span>
-                          <span>{listing.squareFootage || 0} SqFt</span>
-                        </div>
-                        <button style={{ background: '#111827', color: '#fff', border: 'none', padding: '0.8rem 1.5rem', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', width: '100%' }}>View Property</button>
-                      </div>
-                    </div>
-                  ))}
-                  
-                  <div style={{ textAlign: 'center' }}>
-                    <button style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '1rem 2rem', borderRadius: '6px', fontWeight: 700, fontSize: '1rem' }}>View the Report</button>
+                {heroImage && (
+                  <img src={heroImage} alt="Preview" className="w-full h-44 object-cover" />
+                )}
+                <div className="p-5 space-y-3">
+                  <h2 className="text-xl font-serif font-bold text-[#0A1628]">
+                    {postTitle || 'Your Headline Appears Here'}
+                  </h2>
+                  {postExcerpt && <p className="text-xs text-gray-500 italic">{postExcerpt}</p>}
+                  <div className="text-xs text-gray-700 whitespace-pre-line leading-relaxed">
+                    {postBody || 'Click "Generate Full Post With AI" on the left or start typing to preview your page live.'}
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* CRM Import Modal Overlay */}
-      {showCrmModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(17, 24, 39, 0.7)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)' }}>
-          <div style={{ background: '#ffffff', width: '100%', maxWidth: '700px', borderRadius: '16px', padding: '2.5rem', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)', position: 'relative' }}>
-            <button onClick={() => setShowCrmModal(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'transparent', border: 'none', color: '#6b7280', cursor: 'pointer' }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: '0 0 0.5rem 0' }}>Import Contacts from CRM</h2>
-            <p style={{ color: '#6b7280', marginBottom: '2rem' }}>Select the leads you want to add to your audience list.</p>
-
-            <div style={{ maxHeight: '400px', overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: '8px' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead style={{ background: '#f9fafb', position: 'sticky', top: 0 }}>
-                  <tr>
-                    <th style={{ padding: '1rem', width: '40px' }}>
-                      <input type="checkbox" onChange={(e) => setSelectedLeads(e.target.checked ? crmLeads.map(l => l.id) : [])} checked={selectedLeads.length === crmLeads.length && crmLeads.length > 0} />
-                    </th>
-                    <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280' }}>NAME</th>
-                    <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280' }}>EMAIL</th>
-                    <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280' }}>STAGE</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {crmLeads.map((lead) => (
-                    <tr key={lead.id} style={{ borderTop: '1px solid #e5e7eb' }}>
-                      <td style={{ padding: '1rem', textAlign: 'center' }}>
-                        <input type="checkbox" checked={selectedLeads.includes(lead.id)} onChange={() => handleSelectLead(lead.id)} />
-                      </td>
-                      <td style={{ padding: '1rem', fontWeight: 600, color: '#111827' }}>{lead.firstName} {lead.lastName}</td>
-                      <td style={{ padding: '1rem', color: '#6b7280', fontSize: '0.9rem' }}>{lead.email}</td>
-                      <td style={{ padding: '1rem' }}><span style={{ background: '#f3f4f6', padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>{lead.pipelineStage}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
-              <button onClick={() => setShowCrmModal(false)} style={{ background: 'transparent', border: '1px solid #d1d5db', color: '#4b5563', padding: '0.6rem 1.5rem', borderRadius: '6px', fontWeight: 600 }}>Cancel</button>
-              <button onClick={() => { alert(`Imported ${selectedLeads.length} leads!`); setShowCrmModal(false); }} style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.6rem 1.5rem', borderRadius: '6px', fontWeight: 700 }}>
-                Import {selectedLeads.length} Leads
-              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Listing Selection Modal */}
-      {isListingModalOpen && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(17, 24, 39, 0.7)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)' }}>
-          <div style={{ background: '#ffffff', width: '100%', maxWidth: '700px', borderRadius: '16px', padding: '2.5rem', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)', position: 'relative' }}>
-            <button onClick={() => setIsListingModalOpen(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'transparent', border: 'none', color: '#6b7280', cursor: 'pointer' }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: '0 0 0.5rem 0' }}>Insert Listing</h2>
-            <p style={{ color: '#6b7280', marginBottom: '2rem' }}>Select a listing to generate a beautifully formatted email card automatically.</p>
+      {/* TAB 2: SOCIAL MEDIA LAUNCHPAD */}
+      {activeTab === 'social' && (
+        <div className="space-y-5">
+          <div className="bg-[#fdf8eb] border border-[#D4AF37]/50 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-extrabold text-gray-900">
+                Why Guided Native Posting Beats Auto-Post Bots
+              </h2>
+              <p className="text-xs text-gray-700 mt-0.5">
+                Instagram, Facebook, LinkedIn &amp; Nextdoor reward real native uploads with better reach — and popping open your own logged-in browser never breaks with expired tokens!
+              </p>
+            </div>
+            {heroImage && (
+              <a
+                href={heroImage}
+                download
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" /> Download Post Photo
+              </a>
+            )}
+          </div>
 
-            <input 
-              type="text" 
-              placeholder="Search listings by address..." 
-              value={listingSearchQuery}
-              onChange={(e) => setListingSearchQuery(e.target.value)}
-              style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '8px', border: '1px solid #d1d5db', outline: 'none', marginBottom: '1rem', fontSize: '0.95rem' }} 
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {SOCIAL_PLATFORMS.map((plat) => {
+              const pack: SocialPlatformPack = socialPacks[plat.key] || {
+                caption: postTitle
+                  ? `${postTitle}\n\n${postExcerpt || 'Reach out to Davis & Garnett anytime for local Tampa Bay real estate advice.'}`
+                  : 'Write or generate a post on Tab 1 first — or type your caption right here!',
+                hashtags: '#TampaBayRealEstate #DavisAndGarnett',
+                firstComment: postSlug ? `${typeof window !== 'undefined' ? window.location.origin : ''}/insights/${postSlug}` : '',
+              };
 
-            <div style={{ maxHeight: '400px', overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: '8px', display: 'flex', flexDirection: 'column' }}>
-              {allListings
-                .filter(l => l.title?.toLowerCase().includes(listingSearchQuery.toLowerCase()) || l.streetAddress?.toLowerCase().includes(listingSearchQuery.toLowerCase()))
-                .map((listing: any) => {
-                  const isAlreadyAdded = emailListings.some(el => el.id === listing.id);
-                  return (
-                    <div key={listing.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', borderBottom: '1px solid #e5e7eb', background: isAlreadyAdded ? '#f3f4f6' : '#fff' }}>
-                      <div style={{ width: '60px', height: '40px', background: '#e5e7eb', borderRadius: '4px', overflow: 'hidden', flexShrink: 0 }}>
-                        {listing.images && listing.images[0] && (
-                          <img src={listing.images[0].url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        )}
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#111827' }}>{listing.streetAddress}</div>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{listing.city}, {listing.state} &bull; {listing.askingPrice || listing.askingRent}</div>
-                      </div>
-                      <button 
-                        disabled={isAlreadyAdded}
-                        onClick={() => {
-                          if (showCreateCampaignModal) {
-                            setCampaignListings([...campaignListings, listing]);
-                          } else {
-                            setEmailListings([...emailListings, listing]);
-                          }
-                          setIsListingModalOpen(false);
-                        }}
-                        style={{ background: isAlreadyAdded ? '#e5e7eb' : '#2563eb', color: isAlreadyAdded ? '#9ca3af' : '#fff', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', fontWeight: 600, cursor: isAlreadyAdded ? 'not-allowed' : 'pointer', fontSize: '0.8rem' }}
+              const updatePack = (field: keyof SocialPlatformPack, val: string) => {
+                setSocialPacks((prev) => ({
+                  ...prev,
+                  [plat.key]: { ...pack, [field]: val },
+                }));
+              };
+
+              return (
+                <div key={plat.key} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-base font-extrabold text-gray-900">{plat.name}</h3>
+                    <div className="flex items-center gap-2">
+                      {pack.postedAt ? (
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                          ✓ Posted
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => updatePack('postedAt', new Date().toISOString())}
+                          className="px-2.5 py-1 rounded-lg border border-gray-200 text-[11px] font-bold hover:border-emerald-500 cursor-pointer"
+                        >
+                          Mark as Posted
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          window.open(plat.popupUrl, `${plat.key}_popup`, 'width=1024,height=780,noopener')
+                        }
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold cursor-pointer"
                       >
-                        {isAlreadyAdded ? 'Added' : 'Insert'}
+                        Open Popup <ExternalLink className="w-3 h-3" />
                       </button>
                     </div>
-                  );
-                })}
-              {allListings.length === 0 && (
-                <div style={{ textAlign: 'center', padding: '2rem', color: '#6b7280', fontSize: '0.9rem' }}>No listings available.</div>
+                  </div>
+
+                  <ol className="text-[11px] text-gray-600 space-y-1 list-decimal list-inside bg-gray-50 p-3 rounded-xl">
+                    {plat.steps.map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                  </ol>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-bold uppercase text-gray-500">Caption</label>
+                      <button
+                        type="button"
+                        onClick={() => copyText(`${plat.key}-cap`, pack.caption)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A7D3A] cursor-pointer"
+                      >
+                        {copiedKey === `${plat.key}-cap` ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        {copiedKey === `${plat.key}-cap` ? 'Copied!' : 'Copy Caption'}
+                      </button>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={pack.caption}
+                      onChange={(e) => updatePack('caption', e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                    />
+                  </div>
+
+                  {pack.hashtags !== undefined && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-bold uppercase text-gray-500">Hashtags</label>
+                        <button
+                          type="button"
+                          onClick={() => copyText(`${plat.key}-hash`, pack.hashtags)}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A7D3A] cursor-pointer"
+                        >
+                          {copiedKey === `${plat.key}-hash` ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          Copy Hashtags
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        value={pack.hashtags}
+                        onChange={(e) => updatePack('hashtags', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-xl border border-gray-200 text-xs"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(`${plat.key}-all`, `${pack.caption}\n\n${pack.hashtags || ''}`.trim())
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-bold cursor-pointer"
+                    >
+                      {copiedKey === `${plat.key}-all` ? '✓ Copied All' : 'Copy Caption + Hashtags'}
+                    </button>
+                    {pack.firstComment && (
+                      <button
+                        type="button"
+                        onClick={() => copyText(`${plat.key}-cmt`, pack.firstComment)}
+                        className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-bold cursor-pointer"
+                      >
+                        {copiedKey === `${plat.key}-cmt` ? '✓ Copied Link' : 'Copy Link Comment'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: BRANDED EMAILS & DRIPS */}
+      {activeTab === 'email' && (
+        <div className="space-y-6">
+          <div className="inline-flex bg-white border border-gray-200 rounded-xl p-1">
+            {[
+              { id: 'quick', label: 'Quick Notify (1–15 People)' },
+              { id: 'segment', label: 'CRM Segment Blast' },
+              { id: 'drip', label: `Drip Campaigns (${drips.length})` },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setEmailMode(m.id as any)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer ${
+                  emailMode === m.id ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {emailMode === 'drip' ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <form onSubmit={handleCreateDrip} className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs space-y-4 h-fit">
+                <h2 className="text-base font-extrabold text-gray-900">Create Automated Drip Campaign</h2>
+                <input
+                  required
+                  type="text"
+                  value={newDripName}
+                  onChange={(e) => setNewDripName(e.target.value)}
+                  placeholder="Campaign Name (e.g., Open House 7-Day Follow-Up)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                />
+                <select
+                  value={newDripAudience}
+                  onChange={(e) => setNewDripAudience(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
+                >
+                  <option value="All Leads">All CRM Leads</option>
+                  {labels.map((l) => (
+                    <option key={l} value={l}>
+                      Label: {l}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Create Drip Campaign
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {drips.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500">
+                    No drip campaigns saved yet — create your first one on the left!
+                  </div>
+                ) : (
+                  drips.map((d) => (
+                    <div key={d.id} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-extrabold text-gray-900">{d.name}</div>
+                          <div className="text-xs text-gray-500">Audience: {d.audienceLabel}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleDripStatus(d)}
+                          className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                            d.status === 'active'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {d.status === 'active' ? 'Running' : 'Paused'}
+                        </button>
+                      </div>
+                      <div className="space-y-1.5">
+                        {d.steps.map((st, idx) => (
+                          <div key={idx} className="p-2.5 rounded-xl bg-gray-50 text-xs">
+                            <span className="font-bold text-[#9A7D3A]">Day {st.dayOffset}:</span>{' '}
+                            <span className="font-bold text-gray-900">{st.subject}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+              <div className="xl:col-span-6 bg-white rounded-2xl border border-gray-200 p-6 shadow-xs space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-gray-500 mb-1">
+                      Send As (Signature)
+                    </label>
+                    <select
+                      value={senderAgent}
+                      onChange={(e) => setSenderAgent(e.target.value as any)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white"
+                    >
+                      <option value="both">Mark &amp; Rachael (Team)</option>
+                      <option value="mark">Mark Davis</option>
+                      <option value="rachael">Rachael Garnett</option>
+                    </select>
+                  </div>
+                  {emailMode === 'segment' ? (
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-gray-500 mb-1">
+                        CRM Segment ({leads.length} total contacts)
+                      </label>
+                      <select
+                        value={segmentLabel}
+                        onChange={(e) => setSegmentLabel(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white"
+                      >
+                        <option value="All Leads">All CRM Leads</option>
+                        {labels.map((l) => (
+                          <option key={l} value={l}>
+                            Label: {l}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-gray-500 mb-1">
+                        Recipient Email(s)
+                      </label>
+                      <input
+                        type="text"
+                        value={quickRecipients}
+                        onChange={(e) => setQuickRecipients(e.target.value)}
+                        placeholder="client@email.com, partner@email.com"
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <input
+                  type="text"
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  placeholder="Email Subject Line"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm font-bold"
+                />
+                <input
+                  type="text"
+                  value={emailHeading}
+                  onChange={(e) => setEmailHeading(e.target.value)}
+                  placeholder="Gold/Navy Header Headline"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm"
+                />
+                <textarea
+                  rows={7}
+                  value={emailBody}
+                  onChange={(e) => setEmailBody(e.target.value)}
+                  placeholder="Write your email message here..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={emailCtaLabel}
+                    onChange={(e) => setEmailCtaLabel(e.target.value)}
+                    placeholder="Button Text"
+                    className="px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                  />
+                  <input
+                    type="url"
+                    value={emailCtaUrl}
+                    onChange={(e) => setEmailCtaUrl(e.target.value)}
+                    placeholder="Button URL"
+                    className="px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                  />
+                </div>
+
+                {emailStatusMsg && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+                    {emailStatusMsg}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={sendingEmail}
+                    onClick={() => handleSendEmail('test')}
+                    className="px-4 py-2.5 rounded-xl border border-gray-200 hover:border-black text-xs font-bold cursor-pointer"
+                  >
+                    Send Test to Myself
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sendingEmail}
+                    onClick={() => handleSendEmail(emailMode === 'segment' ? 'segment' : 'quick')}
+                    className="ml-auto inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-extrabold cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    {sendingEmail ? 'Sending...' : 'Send Branded Email Now'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="xl:col-span-6 bg-[#f5f3ef] rounded-2xl border border-gray-200 p-4">
+                <div className="text-xs font-bold text-gray-500 mb-2">
+                  Live Branded Email Preview (Exact D&amp;G Header + Signature)
+                </div>
+                <div
+                  className="bg-white rounded-xl overflow-hidden shadow-xs"
+                  dangerouslySetInnerHTML={{ __html: emailPreviewHtml }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: SAVED & PUBLISHED LIBRARY */}
+      {activeTab === 'library' && (
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h2 className="text-base font-extrabold text-gray-900">Saved &amp; Published Posts</h2>
+            <button
+              type="button"
+              onClick={() => switchTab('writer')}
+              className="px-3.5 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+            >
+              + Write New Post
+            </button>
+          </div>
+
+          {posts.length === 0 ? (
+            <div className="p-12 text-center text-sm text-gray-500">
+              No saved posts yet. Start in <strong>Write &amp; Publish</strong> to create your first guide, Q&amp;A, or listing spotlight!
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {posts.map((p) => (
+                <div key={p.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          p.status === 'published'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : p.status === 'scheduled'
+                            ? 'bg-purple-100 text-purple-800'
+                            : 'bg-gray-100 text-gray-700'
+                        }`}
+                      >
+                        {p.status}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#9A7D3A] uppercase">
+                        {p.contentType.replace('_', ' ')}
+                      </span>
+                      {p.scheduledFor && (
+                        <span className="text-[11px] text-gray-400">· Scheduled {p.scheduledFor}</span>
+                      )}
+                    </div>
+                    <div className="text-base font-bold text-gray-900 truncate">{p.title}</div>
+                    <div className="text-xs text-gray-500 truncate">{p.excerpt}</div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {p.status === 'published' && (
+                      <Link
+                        href={`/insights/${p.slug}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold"
+                      >
+                        View Live <ExternalLink className="w-3 h-3" />
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(p.id);
+                        setPostTitle(p.title);
+                        setPostSlug(p.slug);
+                        setContentType(p.contentType);
+                        setPostExcerpt(p.excerpt);
+                        setPostBody(p.bodyMarkdown);
+                        setHeroImage(p.heroImage || '');
+                        setSocialPacks(p.social || {});
+                        setEmailSubject(p.emailSubject || p.title);
+                        setEmailBody(p.emailBody || p.excerpt);
+                        switchTab('writer');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-bold cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch(`/api/marketing/content?id=${encodeURIComponent(p.id)}`, {
+                          method: 'DELETE',
+                        });
+                        loadAll();
+                      }}
+                      className="p-1.5 text-gray-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Brand Asset Image Picker Modal */}
+      {showAssetPicker && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowAssetPicker(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#111111] text-white flex items-center justify-between">
+              <h3 className="text-base font-bold">Pick Hero Photo From Brand Asset Library</h3>
+              <button type="button" onClick={() => setShowAssetPicker(false)} className="text-white/70 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 max-h-[60vh] overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {brandAssets
+                .filter((a) => !a.isDirectory && a.url)
+                .map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => {
+                      setHeroImage(a.url);
+                      setShowAssetPicker(false);
+                    }}
+                    className="p-2 rounded-xl border border-gray-200 hover:border-[#D4AF37] text-left space-y-1.5 cursor-pointer"
+                  >
+                    <div className="h-24 bg-gray-50 rounded-lg flex items-center justify-center overflow-hidden">
+                      <img src={a.url} alt={a.name} className="max-h-full max-w-full object-contain" />
+                    </div>
+                    <div className="text-[11px] font-bold text-gray-800 truncate">{a.name}</div>
+                  </button>
+                ))}
+              {brandAssets.filter((a) => !a.isDirectory && a.url).length === 0 && (
+                <p className="col-span-full text-xs text-gray-500 text-center py-8">
+                  <ImageIcon className="w-6 h-6 text-gray-300 mx-auto mb-2" />
+                  No files in Brand Asset Library root yet.
+                </p>
               )}
             </div>
           </div>
         </div>
       )}
-
-      {/* Create Campaign Modal Overlay */}
-      {showCreateCampaignModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(17, 24, 39, 0.7)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)' }}>
-          <div style={{ background: '#ffffff', width: '100%', maxWidth: '600px', borderRadius: '16px', padding: '2.5rem', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)', position: 'relative' }}>
-            <button onClick={() => setShowCreateCampaignModal(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'transparent', border: 'none', color: '#6b7280', cursor: 'pointer' }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: '0 0 0.5rem 0' }}>Create New Campaign</h2>
-            <p style={{ color: '#6b7280', marginBottom: '2rem' }}>Set up an automated marketing campaign to nurture your leads.</p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Campaign Name</label>
-                <input type="text" placeholder="e.g., Waterfront Properties Drip" style={{ width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid #d1d5db', outline: 'none' }} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Target Audience</label>
-                <select style={{ width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid #d1d5db', outline: 'none', background: '#fff' }}>
-                  <option>High Net-Worth Commercial</option>
-                  <option>Website Leads (Bayshore)</option>
-                  <option>All CRM Contacts</option>
-                </select>
-              </div>
-              
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Attach Listings (Optional)</label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-                  {campaignListings.map(l => (
-                    <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f3f4f6', padding: '0.4rem 0.8rem', borderRadius: '20px', fontSize: '0.8rem', fontWeight: 600 }}>
-                      <span style={{ color: '#374151' }}>{l.streetAddress}</span>
-                      <button onClick={() => setCampaignListings(campaignListings.filter(cl => cl.id !== l.id))} style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 0 }}>&times;</button>
-                    </div>
-                  ))}
-                  <button onClick={() => setIsListingModalOpen(true)} style={{ background: '#eff6ff', color: '#2563eb', border: '1px dashed #3b82f6', padding: '0.4rem 0.8rem', borderRadius: '20px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    + Add Listing
-                  </button>
-                </div>
-                <p style={{ fontSize: '0.75rem', color: '#9ca3af', margin: 0 }}>Listings selected here will be automatically formatted and injected into your email and social media drip steps.</p>
-              </div>
-            </div>
-
-            <div style={{ marginTop: '2.5rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
-              <button onClick={() => setShowCreateCampaignModal(false)} style={{ background: 'transparent', border: '1px solid #d1d5db', color: '#4b5563', padding: '0.6rem 1.5rem', borderRadius: '6px', fontWeight: 600 }}>Cancel</button>
-              <button onClick={() => { alert(`Campaign Created!`); setShowCreateCampaignModal(false); }} style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.6rem 1.5rem', borderRadius: '6px', fontWeight: 700 }}>
-                Save & Build Workflow
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 }
 
-export default function MarketingEngine() {
+export default function MarketingStudioPage() {
   return (
-    <Suspense fallback={<div style={{ padding: '4rem', textAlign: 'center', color: '#6b7280' }}>Loading Marketing Engine...</div>}>
-      <MarketingEngineContent />
+    <Suspense fallback={<div className="p-8 text-sm text-gray-500">Loading Marketing Studio...</div>}>
+      <MarketingStudioInner />
     </Suspense>
   );
 }

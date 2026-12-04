@@ -13,6 +13,12 @@ import {
   type ProjectDocument,
   type ProjectSummary,
 } from '@/types/projects';
+import type {
+  CalendarEventItem,
+  CmsPost,
+  DripCampaign,
+  QuickTodoItem,
+} from '@/types/cms';
 
 let _redis: Redis | null | undefined;
 
@@ -47,6 +53,10 @@ export const KEYS = {
   projectsIndex: 'dg:projects:index',
   projectPrefix: 'dg:project:',
   portalTokenPrefix: 'dg:portal_token:',
+  quickTodos: 'dg:quick_todos',
+  calendarEvents: 'dg:calendar_events',
+  cmsContent: 'dg:cms_content',
+  drips: 'dg:drips',
 } as const;
 
 async function readSeedJson<T>(filename: string, fallback: T): Promise<T> {
@@ -326,5 +336,39 @@ export async function kv_deleteProject(id: string): Promise<void> {
     KEYS.projectsIndex,
     index.filter((s) => s.id !== id)
   );
+}
+
+/* ── Quick Daily To-Dos, Calendar Events, Marketing CMS & Drips ── */
+
+export async function kv_getQuickTodos(): Promise<QuickTodoItem[]> {
+  return kvGet<QuickTodoItem[]>(KEYS.quickTodos, 'quick_todos.json', []);
+}
+
+export async function kv_setQuickTodos(todos: QuickTodoItem[]): Promise<void> {
+  return kvSet(KEYS.quickTodos, 'quick_todos.json', todos);
+}
+
+export async function kv_getCalendarEvents(): Promise<CalendarEventItem[]> {
+  return kvGet<CalendarEventItem[]>(KEYS.calendarEvents, 'calendar_events.json', []);
+}
+
+export async function kv_setCalendarEvents(events: CalendarEventItem[]): Promise<void> {
+  return kvSet(KEYS.calendarEvents, 'calendar_events.json', events);
+}
+
+export async function kv_getCmsPosts(): Promise<CmsPost[]> {
+  return kvGet<CmsPost[]>(KEYS.cmsContent, 'cms_content.json', []);
+}
+
+export async function kv_setCmsPosts(posts: CmsPost[]): Promise<void> {
+  return kvSet(KEYS.cmsContent, 'cms_content.json', posts);
+}
+
+export async function kv_getDrips(): Promise<DripCampaign[]> {
+  return kvGet<DripCampaign[]>(KEYS.drips, 'drips.json', []);
+}
+
+export async function kv_setDrips(drips: DripCampaign[]): Promise<void> {
+  return kvSet(KEYS.drips, 'drips.json', drips);
 }
 

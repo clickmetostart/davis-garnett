@@ -1,31 +1,52 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, Key, Building2, CheckCircle2, Globe, Save } from 'lucide-react';
+import Link from 'next/link';
+import {
+  RefreshCw,
+  Key,
+  Building2,
+  CheckCircle2,
+  Globe,
+  Save,
+  ExternalLink,
+  AlertCircle,
+} from 'lucide-react';
 
 export default function LoftyIdxModulePage() {
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [authStatus, setAuthStatus] = useState<string>('');
+  const [connected, setConnected] = useState(false);
+  const [tokenSavedAt, setTokenSavedAt] = useState<number | null>(null);
+
   const [scope, setScope] = useState<'office' | 'all'>('office');
   const [loftyListings, setLoftyListings] = useState<any[]>([]);
   const [loadingListings, setLoadingListings] = useState(false);
   const [listingsError, setListingsError] = useState('');
   const [importedIds, setImportedIds] = useState<Record<string, boolean>>({});
 
-  // Optional Lofty IDX Map / Search Embed URL saved to settings
   const [idxMapUrl, setIdxMapUrl] = useState('');
   const [idxNotes, setIdxNotes] = useState('');
   const [savingIdx, setSavingIdx] = useState(false);
   const [idxSavedMsg, setIdxSavedMsg] = useState('');
 
+  const refreshStatus = async () => {
+    try {
+      const res = await fetch('/api/lofty/status');
+      if (res.ok) {
+        const d = await res.json();
+        setConnected(Boolean(d.connected));
+        setTokenSavedAt(d.tokenSavedAt || null);
+        if (d.idxMapUrl) setIdxMapUrl(d.idxMapUrl);
+        if (d.idxNotes) setIdxNotes(d.idxNotes);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   useEffect(() => {
-    fetch('/api/settings')
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.loftyIdx?.mapUrl) setIdxMapUrl(d.loftyIdx.mapUrl);
-        if (d?.loftyIdx?.notes) setIdxNotes(d.loftyIdx.notes);
-      })
-      .catch(console.error);
+    refreshStatus();
   }, []);
 
   const connectLofty = async (e: React.FormEvent) => {
@@ -41,6 +62,7 @@ export default function LoftyIdxModulePage() {
       if (res.ok) {
         setAuthStatus('Connected! Token saved cleanly.');
         setApiKeyInput('');
+        refreshStatus();
       } else {
         const err = await res.json();
         setAuthStatus(err.error || 'Failed to connect.');
@@ -111,20 +133,67 @@ export default function LoftyIdxModulePage() {
 
   return (
     <div className="p-5 sm:p-8 max-w-[1280px] mx-auto space-y-6">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block mb-1">
-          Optional MLS &amp; Map Bridge
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
-          Lofty &amp; IDX Integration
-        </h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          All Lofty / IDX tools live isolated right here — pull office or MLS listings into ClickMe anytime, while keeping your in-house CRM, Projects &amp; Marketing Studio 100% independent.
-        </p>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block mb-1">
+            Dedicated Lofty &amp; MLS Bridge
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+            Lofty &amp; IDX Integration
+          </h1>
+          <p className="text-sm text-gray-500 mt-0.5">
+            All of your Lofty &amp; IDX code is 100% intact right here in its own dedicated module — connect anytime to sync MLS / office listings without interfering with ClickMe.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/search-mls"
+            target="_blank"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:border-[#D4AF37] text-xs font-bold text-gray-800"
+          >
+            Public MLS Search <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+          <Link
+            href="/properties"
+            target="_blank"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:border-[#D4AF37] text-xs font-bold text-gray-800"
+          >
+            Portfolio Hub <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Connection Status Banner */}
+      <div
+        className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          connected
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            : 'bg-[#fdf8eb] border-[#D4AF37]/50 text-amber-950'
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          {connected ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          ) : (
+            <AlertCircle className="w-5 h-5 text-[#9A7D3A] shrink-0" />
+          )}
+          <div>
+            <div className="text-sm font-bold">
+              {connected
+                ? 'Lofty API Token Connected'
+                : 'Lofty Integration Armed & Ready (Nothing Was Disconnected)'}
+            </div>
+            <div className="text-xs opacity-80">
+              {connected && tokenSavedAt
+                ? `Token saved on ${new Date(tokenSavedAt).toLocaleString()}. Ready to pull office or MLS listings below.`
+                : 'All Lofty API routes (/api/lofty/auth & /api/lofty/listings) and public MLS hooks are active. Paste your Lofty key below whenever you want to pull listings.'}
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Card 1: Lofty API Connection */}
         <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2.5">
             <Key className="w-5 h-5 text-[#9A7D3A]" />
@@ -153,7 +222,6 @@ export default function LoftyIdxModulePage() {
           </form>
         </div>
 
-        {/* Card 2: Lofty IDX Map / Search Embed Config */}
         <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2.5">
             <Globe className="w-5 h-5 text-blue-600" />
@@ -199,7 +267,6 @@ export default function LoftyIdxModulePage() {
         </div>
       </div>
 
-      {/* Card 3: Pull & Import Lofty Listings */}
       <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -251,19 +318,22 @@ export default function LoftyIdxModulePage() {
                   <div className="text-xs text-gray-500">
                     {[item.city, item.state].filter(Boolean).join(', ')} · {item.askingPrice}
                   </div>
+                  <div className="text-[11px] text-gray-400 mt-1">
+                    {item.propertyType} · {item.listingOfficeName}
+                  </div>
                 </div>
                 <button
                   type="button"
-                  disabled={importedIds[item.id]}
                   onClick={() => importIntoClickMe(item)}
-                  className="w-full py-2 rounded-lg text-xs font-bold bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] disabled:bg-emerald-600 disabled:text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  disabled={importedIds[item.id]}
+                  className="w-full py-2 rounded-lg bg-[#111111] text-white text-xs font-bold disabled:bg-emerald-600 cursor-pointer"
                 >
                   {importedIds[item.id] ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Imported to Listings
-                    </>
+                    <span className="inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Imported to ClickMe
+                    </span>
                   ) : (
-                    'Import to ClickMe Listings'
+                    'Import into In-House Listings'
                   )}
                 </button>
               </div>
@@ -274,4 +344,3 @@ export default function LoftyIdxModulePage() {
     </div>
   );
 }
-

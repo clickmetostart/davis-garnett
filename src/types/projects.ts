@@ -136,9 +136,33 @@ export interface CallLogEntry {
   createdAt: string;
 }
 
+export interface HomeTourEntry {
+  id: string;
+  address: string;
+  price?: string;
+  dateVisited: string; // YYYY-MM-DD
+  rating: 1 | 2 | 3 | 4 | 5;
+  status: 'Favorite' | 'Maybe' | 'Pass';
+  notes?: string;
+  visibleToClient: boolean;
+  createdAt: string;
+}
+
+export interface SellerPulseEntry {
+  id: string;
+  weekOf: string; // e.g. "Week of Dec 4"
+  showingsCount: number;
+  onlineViews?: number;
+  feedbackSummary: string;
+  marketingActions: string;
+  nextSteps: string;
+  visibleToClient: boolean;
+  createdAt: string;
+}
+
 export interface ClientActivityEntry {
   id: string;
-  type: 'todo_checked' | 'todo_unchecked' | 'comment_added' | 'portal_visited';
+  type: 'todo_checked' | 'todo_unchecked' | 'comment_added' | 'portal_visited' | 'tour_rated';
   actorName: string;
   summary: string;
   targetUrl?: string;
@@ -173,6 +197,8 @@ export interface ProjectDocument {
   docLinks: ProjectDocLink[];
   dealTeam: DealContact[];
   callLog: CallLogEntry[];
+  homeTours?: HomeTourEntry[];
+  sellerPulses?: SellerPulseEntry[];
   recentClientActivity: ClientActivityEntry[];
   access: ClientAccessConfig;
   lastAgentTouchAt: string;
@@ -498,6 +524,25 @@ export interface ClientPortalProject {
     phone?: string;
     email?: string;
   }>;
+  homeTours: Array<{
+    id: string;
+    address: string;
+    price?: string;
+    dateVisited: string;
+    rating: 1 | 2 | 3 | 4 | 5;
+    status: 'Favorite' | 'Maybe' | 'Pass';
+    notes?: string;
+  }>;
+  sellerPulses: Array<{
+    id: string;
+    weekOf: string;
+    showingsCount: number;
+    onlineViews?: number;
+    feedbackSummary: string;
+    marketingActions: string;
+    nextSteps: string;
+    createdAt: string;
+  }>;
   updatedAt: string;
 }
 
@@ -578,7 +623,242 @@ export function stripProjectForClient(doc: ProjectDocument): ClientPortalProject
         phone: c.phone,
         email: c.email,
       })),
+    homeTours: (doc.homeTours || [])
+      .filter((t) => t.visibleToClient)
+      .map((t) => ({
+        id: t.id,
+        address: t.address,
+        price: t.price,
+        dateVisited: t.dateVisited,
+        rating: t.rating,
+        status: t.status,
+        notes: t.notes,
+      })),
+    sellerPulses: (doc.sellerPulses || [])
+      .filter((s) => s.visibleToClient)
+      .map((s) => ({
+        id: s.id,
+        weekOf: s.weekOf,
+        showingsCount: s.showingsCount,
+        onlineViews: s.onlineViews,
+        feedbackSummary: s.feedbackSummary,
+        marketingActions: s.marketingActions,
+        nextSteps: s.nextSteps,
+        createdAt: s.createdAt,
+      })),
     updatedAt: doc.updatedAt,
+  };
+}
+
+/**
+ * Builds a friendly 1-click sample project so Mark & Rachael can immediately see
+ * how To-Do Lists, Message Board, Key Dates, Home Tour Scorecard & Client Portal look.
+ */
+export function buildDemoSampleProject(
+  ownerAgent: AgentOwner,
+  shareToken: string
+): ProjectDocument {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const inDays = (d: number) => {
+    const dt = new Date(now);
+    dt.setDate(dt.getDate() + d);
+    return dt.toISOString().slice(0, 10);
+  };
+
+  return {
+    id: makeId('proj'),
+    title: 'Bayshore Waterfront Home Search (Sample)',
+    type: 'residential_buyer',
+    status: 'active',
+    stage: 'Active Touring',
+    ownerAgent,
+    clientName: 'Alex & Jordan Taylor (Sample)',
+    clientEmail: 'sample-client@example.com',
+    clientPhone: '813-555-0192',
+    propertyAddress: 'South Tampa / Bayshore Blvd Corridor',
+    todoLists: [
+      {
+        id: makeId('list'),
+        title: 'Your Next Steps (Shared With Client)',
+        description: 'Everything we are checking off together this week.',
+        position: 0,
+        visibleToClient: true,
+        archived: false,
+        items: [
+          {
+            id: makeId('todo'),
+            title: 'Send pre-approval letter to Mark & Rachael',
+            notes: 'Upload or email PDF so we are ready to write an offer fast.',
+            completed: true,
+            completedBy: 'Alex Taylor',
+            completedAt: nowIso,
+            assignee: 'client',
+            dueDate: inDays(-1),
+            visibleToClient: true,
+            clientCanCheck: true,
+            comments: [
+              {
+                id: makeId('cmt'),
+                authorName: 'Mark Davis',
+                authorRole: 'agent',
+                body: 'Got it — thank you! We are all set for Saturday showings.',
+                visibleToClient: true,
+                createdAt: nowIso,
+              },
+            ],
+            createdAt: nowIso,
+          },
+          {
+            id: makeId('todo'),
+            title: 'Review Saturday showing route & rate your favorite homes',
+            notes: 'Use the Home Tours tab inside your portal after each tour.',
+            completed: false,
+            assignee: 'client',
+            dueDate: inDays(2),
+            visibleToClient: true,
+            clientCanCheck: true,
+            comments: [],
+            createdAt: nowIso,
+          },
+          {
+            id: makeId('todo'),
+            title: 'Confirm Saturday 10:00 AM gate code with listing agent',
+            completed: false,
+            assignee: ownerAgent === 'rachael' ? 'rachael' : 'mark',
+            dueDate: inDays(1),
+            visibleToClient: false,
+            clientCanCheck: false,
+            comments: [
+              {
+                id: makeId('cmt'),
+                authorName: 'Team Note',
+                authorRole: 'agent',
+                body: 'Private Team Note: Call listing agent Friday afternoon if code has not arrived.',
+                visibleToClient: false,
+                createdAt: nowIso,
+              },
+            ],
+            createdAt: nowIso,
+          },
+        ],
+      },
+      {
+        id: makeId('list'),
+        title: 'Private Team Checklist (Team Only)',
+        description: 'Internal brokerage prep & comps — hidden from client.',
+        position: 1,
+        visibleToClient: false,
+        archived: false,
+        items: [
+          {
+            id: makeId('todo'),
+            title: 'Pull recent 90-day South Tampa waterfront comps',
+            completed: false,
+            assignee: ownerAgent === 'mark' ? 'mark' : 'rachael',
+            dueDate: inDays(1),
+            visibleToClient: false,
+            clientCanCheck: false,
+            comments: [],
+            createdAt: nowIso,
+          },
+        ],
+      },
+    ],
+    messages: [
+      {
+        id: makeId('msg'),
+        title: 'Welcome to Your Private Davis & Garnett Portal!',
+        category: 'Update',
+        body: 'Hi Alex & Jordan! We put together your Saturday touring plan, key dates, and your Home Tour Scorecard right here. Tap any home after we visit to save your notes and rating.',
+        authorName: 'Mark & Rachael',
+        visibleToClient: true,
+        pinned: true,
+        comments: [],
+        createdAt: nowIso,
+      },
+    ],
+    milestones: [
+      {
+        id: makeId('ms'),
+        title: 'Saturday Bayshore Home Tours (10:00 AM)',
+        date: inDays(2),
+        notes: '3 waterfront homes lined up along Bayshore Blvd & Davis Islands.',
+        visibleToClient: true,
+        completed: false,
+      },
+      {
+        id: makeId('ms'),
+        title: 'Target Offer Review Call',
+        date: inDays(4),
+        notes: 'Quick 15-minute call to compare top picks.',
+        visibleToClient: true,
+        completed: false,
+      },
+    ],
+    docLinks: [
+      {
+        id: makeId('doc'),
+        title: 'Davis & Garnett Buyer Guide',
+        url: 'https://www.davisgarnettsells.com/knowledge-hub/tampa-bay-luxury-home-buying-guide',
+        category: 'Marketing',
+        notes: 'Helpful overview of Tampa Bay neighborhoods & closing steps.',
+        visibleToClient: true,
+        createdAt: nowIso,
+      },
+    ],
+    dealTeam: [
+      {
+        id: makeId('ctc'),
+        role: 'Preferred Lender',
+        name: 'Sample Mortgage Advisor',
+        company: 'Tampa Bay Lending',
+        phone: '813-555-0140',
+        email: 'lender@example.com',
+        visibleToClient: true,
+      },
+    ],
+    callLog: [
+      {
+        id: makeId('call'),
+        authorName: 'Davis & Garnett',
+        note: 'Initial discovery call: looking for 3+ bed waterfront/Bayshore home with boat slip or pool.',
+        createdAt: nowIso,
+      },
+    ],
+    homeTours: [
+      {
+        id: makeId('tour'),
+        address: '2410 Bayshore Blvd, Tampa, FL',
+        price: '$1,850,000',
+        dateVisited: inDays(0),
+        rating: 5,
+        status: 'Favorite',
+        notes: 'Great water views from primary suite, updated kitchen, close to Hyde Park.',
+        visibleToClient: true,
+        createdAt: nowIso,
+      },
+      {
+        id: makeId('tour'),
+        address: '418 Davis Blvd, Davis Islands, FL',
+        price: '$1,625,000',
+        dateVisited: inDays(0),
+        rating: 3,
+        status: 'Maybe',
+        notes: 'Love the street and yard, kitchen would need light cosmetic refresh.',
+        visibleToClient: true,
+        createdAt: nowIso,
+      },
+    ],
+    sellerPulses: [],
+    recentClientActivity: [],
+    access: {
+      status: 'active',
+      shareToken,
+    },
+    lastAgentTouchAt: nowIso,
+    createdAt: nowIso,
+    updatedAt: nowIso,
   };
 }
 

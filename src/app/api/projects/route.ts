@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { getAgentSession } from '@/lib/auth';
 import { kv_getAllProjects, kv_getProjectsIndex, kv_saveProject } from '@/lib/kv';
 import {
+  buildDemoSampleProject,
   buildStarterTemplate,
   makeId,
   PROJECT_STAGES,
@@ -43,6 +44,20 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
+
+    if (body.demo === true) {
+      const ownerAgent: AgentOwner =
+        session.agentKey === 'mark'
+          ? 'mark'
+          : session.agentKey === 'rachael'
+          ? 'rachael'
+          : 'both';
+      const shareToken = crypto.randomBytes(24).toString('base64url');
+      const demoProject = buildDemoSampleProject(ownerAgent, shareToken);
+      await kv_saveProject(demoProject);
+      return NextResponse.json({ project: demoProject }, { status: 201 });
+    }
+
     const title = String(body.title || '').trim();
     const clientName = String(body.clientName || '').trim();
 

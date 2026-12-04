@@ -25,6 +25,7 @@ export default function AddListingWizard() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [folders, setFolders] = useState<string[]>([]);
   const [newFolderName, setNewFolderName] = useState('');
+  const [savedListingResult, setSavedListingResult] = useState<{ id: string; slug?: string; title?: string } | null>(null);
 
   useEffect(() => {
     fetch('/api/listing-folders')
@@ -88,7 +89,12 @@ export default function AddListingWizard() {
         body: JSON.stringify({ category, ...formData })
       });
       if (response.ok) {
-        router.push('/clickme/listings');
+        const data = await response.json();
+        setSavedListingResult({
+          id: data?.listing?.id || '',
+          slug: data?.listing?.slug,
+          title: data?.listing?.title || formData.title || formData.streetAddress || 'Your Listing',
+        });
       } else {
         console.error('Failed to save listing');
       }
@@ -562,12 +568,68 @@ export default function AddListingWizard() {
 
       {/* Main Form Area */}
       <div className="flex-1 overflow-y-auto p-8">
-        {!category ? renderStage0_CategorySelect() : 
-          currentStage === 0 ? renderStage1_Build() :
-          currentStage === 1 ? renderStage2_List() :
-          currentStage === 2 ? renderStage3_Market() :
+        {savedListingResult ? (
+          <div className="max-w-2xl mx-auto bg-white rounded-3xl border-2 border-[#D4AF37] p-8 sm:p-10 text-center space-y-6 shadow-xl">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <Check className="w-8 h-8" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block mb-1">
+                Listing Saved to Inventory
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+                {savedListingResult.title}
+              </h2>
+              <p className="text-sm text-gray-500 mt-1">
+                What would you like to do next with this listing?
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+              <button
+                type="button"
+                onClick={() => router.push(`/clickme/marketing?tab=writer&fromListing=${savedListingResult.id}`)}
+                className="p-4 rounded-2xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] transition-colors cursor-pointer"
+              >
+                <div className="text-sm font-extrabold">Market This Listing →</div>
+                <div className="text-xs opacity-75 mt-0.5">AI post, branded email &amp; social</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push(`/clickme/projects?newFromListing=${savedListingResult.id}`)}
+                className="p-4 rounded-2xl bg-[#fdf8eb] border border-[#D4AF37] text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] transition-colors cursor-pointer"
+              >
+                <div className="text-sm font-extrabold">Start Seller Project →</div>
+                <div className="text-xs opacity-80 mt-0.5">To-dos, timeline &amp; client portal</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/clickme/open-house')}
+                className="p-4 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] text-gray-900 transition-colors cursor-pointer"
+              >
+                <div className="text-sm font-extrabold">Open House QR Sign-In →</div>
+                <div className="text-xs text-gray-500 mt-0.5">Print QR flyer or iPad mode</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/clickme/listings')}
+                className="p-4 rounded-2xl bg-white border border-gray-200 hover:border-black text-gray-900 transition-colors cursor-pointer"
+              >
+                <div className="text-sm font-extrabold">View All Listings →</div>
+                <div className="text-xs text-gray-500 mt-0.5">Return to inventory</div>
+              </button>
+            </div>
+          </div>
+        ) : !category ? (
+          renderStage0_CategorySelect()
+        ) : currentStage === 0 ? (
+          renderStage1_Build()
+        ) : currentStage === 1 ? (
+          renderStage2_List()
+        ) : currentStage === 2 ? (
+          renderStage3_Market()
+        ) : (
           renderStage4_Review()
-        }
+        )}
       </div>
 
       {/* Footer Navigation */}

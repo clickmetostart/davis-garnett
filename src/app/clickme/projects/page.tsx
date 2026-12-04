@@ -16,6 +16,8 @@ import {
   Calendar,
   ArrowRight,
   X,
+  Circle,
+  Sparkles,
 } from 'lucide-react';
 import {
   PROJECT_STAGES,
@@ -25,20 +27,25 @@ import {
   type ProjectSummary,
   type ProjectType,
 } from '@/types/projects';
+import type { QuickTodoItem } from '@/types/cms';
 
 function ProjectsHubContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [viewTab, setViewTab] = useState<'grid' | 'rollcall'>('grid');
+  const [viewTab, setViewTab] = useState<'grid' | 'todos' | 'rollcall'>('grid');
   const [ownerFilter, setOwnerFilter] = useState<'all' | 'mark' | 'rachael' | 'both' | 'portal' | 'archived'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [fullProjects, setFullProjects] = useState<ProjectDocument[]>([]);
+  const [quickTodos, setQuickTodos] = useState<QuickTodoItem[]>([]);
   const [leads, setLeads] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [creatingDemo, setCreatingDemo] = useState(false);
+  const [inlineInputs, setInlineInputs] = useState<Record<string, string>>({});
+  const [newGeneralTodo, setNewGeneralTodo] = useState('');
 
   // Create Modal state
   const [showNewModal, setShowNewModal] = useState(false);
@@ -60,13 +67,15 @@ function ProjectsHubContent() {
 
   const loadAll = async () => {
     try {
-      const [projRes, leadsRes, listRes] = await Promise.all([
+      const [projRes, qtRes, leadsRes, listRes] = await Promise.all([
         fetch('/api/projects?full=1').then((r) => r.json()),
+        fetch('/api/quick-todos').then((r) => r.json()).catch(() => ({})),
         fetch('/api/leads').then((r) => r.json()).catch(() => ({})),
         fetch('/api/listings').then((r) => r.json()).catch(() => []),
       ]);
       setProjects(projRes.projects || []);
       setFullProjects(projRes.fullProjects || []);
+      setQuickTodos(Array.isArray(qtRes.todos) ? qtRes.todos : []);
       setLeads(leadsRes.leads || []);
       setListings(Array.isArray(listRes) ? listRes : listRes.listings || []);
     } finally {
@@ -76,7 +85,17 @@ function ProjectsHubContent() {
 
   useEffect(() => {
     loadAll();
+    const onRefresh = () => loadAll();
+    window.addEventListener('clickme:data-updated', onRefresh);
+    return () => window.removeEventListener('clickme:data-updated', onRefresh);
   }, []);
+
+  useEffect(() => {
+    const viewParam = searchParams.get('view');
+    if (viewParam === 'todos') setViewTab('todos');
+    else if (viewParam === 'rollcall') setViewTab('rollcall');
+    else setViewTab('grid');
+  }, [searchParams]);
 
   // Auto-open modal when arriving from ?new=1, ?newFromLead=, or ?newFromListing=
   useEffect(() => {
@@ -237,18 +256,77 @@ function ProjectsHubContent() {
     );
   };
 
+  const createDemoProject = async () => {
+    setCreatingDemo(true);
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ demo: true }),
+      });
+      const data = await res.json();
+      if (res.ok && data.project?.id) {
+        router.push(`/clickme/projects/${data.project.id}`);
+      }
+    } finally {
+      setCreatingDemo(false);
+    }
+  };
+
+  const toggleProjectTodo = async (projectId: string, listId: string, itemId: string, completed: boolean) => {
+    await fetch(`/api/projects/${projectId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'toggle_todo', listId, itemId, completed }),
+    });
+    loadAll();
+  };
+
+  const addInlineProjectTodo = async (projectId: string, listId: string) => {
+    const titleText = (inlineInputs[listId] || '').trim();
+    if (!titleText) return;
+    await fetch(`/api/projects/${projectId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'add_todo', listId, title: titleText }),
+    });
+    setInlineInputs((prev) => ({ ...prev, [listId]: '' }));
+    loadAll();
+  };
+
+  const addGeneralTodo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newGeneralTodo.trim()) return;
+    await fetch('/api/quick-todos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: newGeneralTodo.trim(), assignee: 'both' }),
+    });
+    setNewGeneralTodo('');
+    loadAll();
+  };
+
+  const toggleGeneralTodo = async (id: string, completed: boolean) => {
+    await fetch('/api/quick-todos', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, completed }),
+    });
+    loadAll();
+  };
+
   return (
     <div className="p-5 sm:p-8 max-w-[1440px] mx-auto space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block mb-1">
-            ClickMe Native Client Workspaces
+            ClickMe Native Basecamp Workspaces
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
-            Client Projects
+            Projects &amp; To-Do Lists
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Basecamp-style to-do lists, notes, comments &amp; revocable Client Portals — private by default until you share.
+            Every client project, master to-do list, and client portal in one simple place. Amber = Team Only, Green = Client Can See.
           </p>
         </div>
 
@@ -256,21 +334,30 @@ function ProjectsHubContent() {
           <div className="inline-flex bg-white border border-gray-200 rounded-xl p-1">
             <button
               type="button"
-              onClick={() => setViewTab('grid')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              onClick={() => router.push('/clickme/projects')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 viewTab === 'grid' ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              All Projects
+              All Client Projects
             </button>
             <button
               type="button"
-              onClick={() => setViewTab('rollcall')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              onClick={() => router.push('/clickme/projects?view=todos')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                viewTab === 'todos' ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              All To-Do Lists
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/clickme/projects?view=rollcall')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 viewTab === 'rollcall' ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              Friday VIP Roll Call
+              Weekly Client Check-In
             </button>
           </div>
 
@@ -333,13 +420,23 @@ function ProjectsHubContent() {
               <p className="text-sm text-gray-500 max-w-md mx-auto mb-5">
                 Start a living Basecamp-style workspace for a buyer, seller, or commercial client — everything stays Team Only until you flip it visible.
               </p>
-              <button
-                type="button"
-                onClick={() => setShowNewModal(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#111111] text-white text-xs font-bold hover:bg-[#D4AF37] hover:text-[#111111] transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4" /> Create Client Project
-              </button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewModal(true)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#111111] text-white text-xs font-bold hover:bg-[#D4AF37] hover:text-[#111111] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Create Client Project
+                </button>
+                <button
+                  type="button"
+                  onClick={createDemoProject}
+                  disabled={creatingDemo}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#fdf8eb] border border-[#D4AF37] text-[#9A7D3A] text-xs font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" /> {creatingDemo ? 'Creating Sample...' : 'Load Sample Client Project'}
+                </button>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -403,6 +500,149 @@ function ProjectsHubContent() {
             </div>
           )}
         </>
+      ) : viewTab === 'todos' ? (
+        /* Basecamp Master All To-Do Lists View */
+        <div className="space-y-6">
+          {/* General Team To-Do List */}
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+            <div className="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold">General Team &amp; Daily To-Do List</h2>
+                <p className="text-xs text-white/70">Quick team tasks not tied to a specific client project.</p>
+              </div>
+              <span className="text-xs font-bold text-[#D4AF37]">
+                {quickTodos.filter((q) => !q.completed).length} Open
+              </span>
+            </div>
+            <div className="p-5 space-y-3">
+              <form onSubmit={addGeneralTodo} className="flex gap-2">
+                <input
+                  type="text"
+                  value={newGeneralTodo}
+                  onChange={(e) => setNewGeneralTodo(e.target.value)}
+                  placeholder="Add a general team to-do and press Enter..."
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-gray-200 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                >
+                  + Add
+                </button>
+              </form>
+              <div className="space-y-2">
+                {quickTodos.map((qt) => (
+                  <div key={qt.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-100 bg-[#fbfaf7]">
+                    <button
+                      type="button"
+                      onClick={() => toggleGeneralTodo(qt.id, !qt.completed)}
+                      className="text-gray-400 hover:text-emerald-600 cursor-pointer shrink-0"
+                    >
+                      {qt.completed ? (
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                      ) : (
+                        <Circle className="w-5 h-5" />
+                      )}
+                    </button>
+                    <span className={`flex-1 text-sm font-medium ${qt.completed ? 'line-through text-gray-400' : 'text-gray-900'}`}>
+                      {qt.title}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-bold uppercase">
+                      {qt.assignee}
+                    </span>
+                  </div>
+                ))}
+                {quickTodos.length === 0 && (
+                  <p className="text-xs text-gray-400 text-center py-3">No general tasks yet — add one above!</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* All Project To-Do Lists */}
+          {activeFullProjects.map((proj) => (
+            <div key={proj.id} className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+              <div className="px-6 py-4 bg-[#fbfaf7] border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Link href={`/clickme/projects/${proj.id}`} className="text-base font-extrabold text-gray-900 hover:text-[#9A7D3A]">
+                    {proj.title}
+                  </Link>
+                  <div className="text-xs text-gray-500">
+                    {proj.clientName} · {proj.stage}
+                  </div>
+                </div>
+                <Link
+                  href={`/clickme/projects/${proj.id}?tab=todos`}
+                  className="text-xs font-bold text-[#9A7D3A] hover:underline"
+                >
+                  Open Full Project →
+                </Link>
+              </div>
+              <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {proj.todoLists.filter((l) => !l.archived).map((list) => (
+                  <div key={list.id} className="rounded-xl border border-gray-200 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-gray-900">{list.title}</h3>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          list.visibleToClient
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {list.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                        {list.visibleToClient ? 'Client Sees' : 'Team Only'}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {list.items.map((it) => (
+                        <div key={it.id} className="flex items-center gap-2.5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => toggleProjectTodo(proj.id, list.id, it.id, !it.completed)}
+                            className="text-gray-400 hover:text-emerald-600 cursor-pointer shrink-0"
+                          >
+                            {it.completed ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            ) : (
+                              <Circle className="w-4 h-4" />
+                            )}
+                          </button>
+                          <span className={`flex-1 ${it.completed ? 'line-through text-gray-400' : 'text-gray-800 font-medium'}`}>
+                            {it.title}
+                          </span>
+                          {it.dueDate && <span className="text-[10px] text-gray-400">{it.dueDate}</span>}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex gap-1.5 pt-1">
+                      <input
+                        type="text"
+                        value={inlineInputs[list.id] || ''}
+                        onChange={(e) => setInlineInputs((prev) => ({ ...prev, [list.id]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addInlineProjectTodo(proj.id, list.id);
+                          }
+                        }}
+                        placeholder="+ Add a to-do..."
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addInlineProjectTodo(proj.id, list.id)}
+                        className="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       ) : (
         /* Friday 15-Minute VIP Roll Call */
         <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
