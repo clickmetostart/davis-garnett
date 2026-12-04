@@ -1,0 +1,1802 @@
+"use client";
+
+import React, { useEffect, useState, useCallback, Suspense } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  Eye,
+  Lock,
+  Plus,
+  Trash2,
+  Copy,
+  Check,
+  RefreshCw,
+  ShieldAlert,
+  Phone,
+  Mail,
+  MessageSquare,
+  Calendar,
+  FileText,
+  Users,
+  PhoneCall,
+  X,
+  ExternalLink,
+  CheckSquare,
+  Sparkles,
+  Send,
+} from 'lucide-react';
+import {
+  PROJECT_STAGES,
+  PROJECT_TYPE_LABELS,
+  stripProjectForClient,
+  type AssigneeRole,
+  type ProjectDocument,
+} from '@/types/projects';
+
+function ProjectWorkspaceContent() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const id = params?.id || '';
+
+  const [project, setProject] = useState<ProjectDocument | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'todos' | 'messages' | 'dates' | 'docs' | 'team' | 'calls'>('todos');
+  const [previewClient, setPreviewClient] = useState(false);
+  const [showAccessDrawer, setShowAccessDrawer] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Selected To-Do for Notes + Comments drawer
+  const [selectedTodoRef, setSelectedTodoRef] = useState<{ listId: string; itemId: string } | null>(null);
+  const [notesDraft, setNotesDraft] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [commentDraft, setCommentDraft] = useState('');
+  const [commentVisible, setCommentVisible] = useState(false);
+
+  // Add List / Inline To-Do states
+  const [showAddList, setShowAddList] = useState(false);
+  const [newListTitle, setNewListTitle] = useState('');
+  const [newListDesc, setNewListDesc] = useState('');
+  const [newListVisible, setNewListVisible] = useState(false);
+  const [inlineTodoTitles, setInlineTodoTitles] = useState<Record<string, string>>({});
+  const [showCompletedMap, setShowCompletedMap] = useState<Record<string, boolean>>({});
+
+  // Message Board states
+  const [msgTitle, setMsgTitle] = useState('');
+  const [msgCategory, setMsgCategory] = useState<'Update' | 'Announcement' | 'Question' | 'Decision'>('Update');
+  const [msgBody, setMsgBody] = useState('');
+  const [msgVisible, setMsgVisible] = useState(false);
+
+  // Key Dates & Florida Contract Deadlines
+  const [contractDateInput, setContractDateInput] = useState('');
+  const [msTitle, setMsTitle] = useState('');
+  const [msDate, setMsDate] = useState('');
+  const [msNotes, setMsNotes] = useState('');
+  const [msVisible, setMsVisible] = useState(false);
+
+  // Docs & Links
+  const [docTitle, setDocTitle] = useState('');
+  const [docUrl, setDocUrl] = useState('');
+  const [docCat, setDocCat] = useState<'Contract' | 'Inspection' | 'Disclosure' | 'Marketing' | 'Other'>('Contract');
+  const [docNotes, setDocNotes] = useState('');
+  const [docVisible, setDocVisible] = useState(false);
+
+  // Deal Team Contact
+  const [ctcRole, setCtcRole] = useState('Title / Closing Agent');
+  const [ctcName, setCtcName] = useState('');
+  const [ctcCompany, setCtcCompany] = useState('');
+  const [ctcPhone, setCtcPhone] = useState('');
+  const [ctcEmail, setCtcEmail] = useState('');
+  const [ctcVisible, setCtcVisible] = useState(false);
+
+  // Call Log
+  const [callNoteDraft, setCallNoteDraft] = useState('');
+
+  // Access settings draft
+  const [pinDraft, setPinDraft] = useState('');
+  const [expiresDraft, setExpiresDraft] = useState('');
+
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'todos' || t === 'messages' || t === 'dates' || t === 'docs' || t === 'team' || t === 'calls') {
+      setActiveTab(t);
+    }
+  }, [searchParams]);
+
+  const loadProject = useCallback(async () => {
+    if (!id) return;
+    try {
+      const res = await fetch(`/api/projects/${id}`);
+      if (!res.ok) {
+        setProject(null);
+        return;
+      }
+      const data = await res.json();
+      setProject(data.project);
+      setPinDraft(data.project?.access?.pin || '');
+      setExpiresDraft(data.project?.access?.expiresAt || '');
+      setContractDateInput(data.project?.contractSignedDate || '');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    loadProject();
+  }, [loadProject]);
+
+  const mutate = async (payload: Record<string, any>) => {
+    const res = await fetch(`/api/projects/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.ok && data.project) {
+      setProject(data.project);
+      setPinDraft(data.project?.access?.pin || '');
+      setExpiresDraft(data.project?.access?.expiresAt || '');
+      window.dispatchEvent(new Event('clickme:data-updated'));
+    }
+  };
+
+  // Resolve selected todo
+  const selectedTodoObj = (() => {
+    if (!project || !selectedTodoRef) return null;
+    const list = project.todoLists.find((l) => l.id === selectedTodoRef.listId);
+    const item = list?.items.find((it) => it.id === selectedTodoRef.itemId);
+    if (!list || !item) return null;
+    return { list, item };
+  })();
+
+  useEffect(() => {
+    if (selectedTodoObj) {
+      setNotesDraft(selectedTodoObj.item.notes || '');
+    }
+  }, [selectedTodoObj?.item.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const copyPortalUrl = () => {
+    if (!project || typeof window === 'undefined') return;
+    const url = `${window.location.origin}/portal/${project.access.shareToken}`;
+    navigator.clipboard.writeText(url);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  if (loading) {
+    return <div className="p-8 text-sm text-gray-500">Loading project workspace...</div>;
+  }
+
+  if (!project) {
+    return (
+      <div className="p-8 text-center space-y-3">
+        <h1 className="text-xl font-bold">Project Not Found</h1>
+        <Link href="/clickme/projects" className="text-sm font-bold text-[#9A7D3A] underline">
+          ← Back to Client Projects
+        </Link>
+      </div>
+    );
+  }
+
+  const stages = PROJECT_STAGES[project.type] || PROJECT_STAGES.internal;
+  const stageIdx = Math.max(0, stages.indexOf(project.stage));
+  const clientPreviewData = previewClient ? stripProjectForClient(project) : null;
+
+  return (
+    <div className="min-h-screen bg-[#f5f3ef] pb-20">
+      {/* Sticky Project Header + Stage Bar + Kill-Switch Bar */}
+      <div className="bg-white border-b border-gray-200 px-5 sm:px-8 py-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <Link
+                href="/clickme/projects"
+                className="inline-flex items-center gap-1 text-xs font-bold text-gray-500 hover:text-gray-900"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Projects
+              </Link>
+              <span className="text-gray-300">/</span>
+              <span className="px-2 py-0.5 rounded bg-gray-900 text-white text-[10px] font-bold uppercase">
+                {PROJECT_TYPE_LABELS[project.type]}
+              </span>
+              {project.status !== 'active' && (
+                <span className="px-2 py-0.5 rounded bg-gray-200 text-gray-700 text-[10px] font-bold uppercase">
+                  {project.status}
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight">
+              {project.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600 mt-1.5">
+              <span className="font-bold text-gray-900">{project.clientName}</span>
+              {project.propertyAddress && <span>· {project.propertyAddress}</span>}
+              {project.clientPhone && (
+                <a href={`tel:${project.clientPhone}`} className="inline-flex items-center gap-1 text-[#9A7D3A] font-semibold hover:underline">
+                  <Phone className="w-3 h-3" /> {project.clientPhone}
+                </a>
+              )}
+              {project.clientEmail && (
+                <a href={`mailto:${project.clientEmail}`} className="inline-flex items-center gap-1 text-[#9A7D3A] font-semibold hover:underline">
+                  <Mail className="w-3 h-3" /> {project.clientEmail}
+                </a>
+              )}
+            </div>
+          </div>
+
+          {/* Right Controls: Preview as Client + Copy Link + Kill Switch Drawer */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPreviewClient(!previewClient)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                previewClient
+                  ? 'bg-[#111111] text-[#D4AF37] border-[#111111]'
+                  : 'bg-white text-gray-700 border-gray-200 hover:border-[#D4AF37]'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              {previewClient ? 'Exit Client Preview' : 'Preview as Client'}
+            </button>
+
+            <button
+              type="button"
+              onClick={copyPortalUrl}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold transition-colors cursor-pointer"
+            >
+              {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedLink ? 'Copied Portal Link!' : 'Copy Client Link'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowAccessDrawer(true)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                project.access.status === 'active'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : project.access.status === 'paused'
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-red-50 text-red-700 border-red-200'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              Portal: {project.access.status === 'active' ? 'Active' : project.access.status === 'paused' ? 'Paused' : 'Cut Off'}
+            </button>
+          </div>
+        </div>
+
+        {/* Clickable Stage Pipeline Bar */}
+        <div className="bg-[#fbfaf7] border border-gray-200 rounded-xl p-3">
+          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span className="text-[#9A7D3A]">Deal Stage (Click Any Step to Move): {project.stage}</span>
+            <span className="text-gray-400">
+              {stageIdx + 1} / {stages.length}
+            </span>
+          </div>
+          <div
+            className="grid gap-1.5"
+            style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}
+          >
+            {stages.map((st, idx) => {
+              const active = idx === stageIdx;
+              const passed = idx <= stageIdx;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => mutate({ action: 'update_meta', stage: st })}
+                  className={`text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                    active
+                      ? 'bg-[#111111] text-[#D4AF37]'
+                      : passed
+                      ? 'bg-[#D4AF37]/20 text-gray-800 hover:bg-[#D4AF37]/35'
+                      : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-100'
+                  }`}
+                  title={st}
+                >
+                  {idx + 1}. {st}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Navigation Tabs inside Project */}
+        {!previewClient && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
+            {[
+              { id: 'todos', label: 'To-Do Lists', icon: CheckSquare },
+              { id: 'messages', label: `Message Board (${project.messages.length})`, icon: MessageSquare },
+              { id: 'dates', label: `Key Dates (${project.milestones.length})`, icon: Calendar },
+              { id: 'docs', label: `Docs & Links (${project.docLinks.length})`, icon: FileText },
+              { id: 'team', label: `Deal Team (${project.dealTeam.length})`, icon: Users },
+              { id: 'calls', label: `Call Log (${project.callLog.length})`, icon: PhoneCall },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id as any)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#111111] text-white'
+                      : 'text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Main Content Area */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+        {/* PREVIEW AS CLIENT MODE */}
+        {previewClient && clientPreviewData ? (
+          <div className="bg-white rounded-3xl border-2 border-[#D4AF37] shadow-xl overflow-hidden">
+            <div className="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">
+                  Live Client View Preview
+                </span>
+                <h2 className="text-base font-bold">
+                  This is 100% of what {clientPreviewData.clientName} can see right now
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewClient(false)}
+                className="px-3 py-1.5 rounded-lg bg-[#D4AF37] text-[#111111] text-xs font-bold cursor-pointer"
+              >
+                Back to Agent View
+              </button>
+            </div>
+            <div className="p-6 space-y-6">
+              {clientPreviewData.todoLists.length === 0 &&
+              clientPreviewData.messages.length === 0 &&
+              clientPreviewData.milestones.length === 0 &&
+              clientPreviewData.docLinks.length === 0 ? (
+                <div className="p-10 text-center text-sm text-gray-500 border-2 border-dashed border-gray-200 rounded-2xl">
+                  Nothing is shared with the client yet! Flip any list, task, update, or date to{' '}
+                  <strong className="text-emerald-700">Client Sees</strong> and it will appear here immediately.
+                </div>
+              ) : (
+                <>
+                  {clientPreviewData.todoLists.map((l) => (
+                    <div key={l.id} className="border border-gray-200 rounded-2xl overflow-hidden">
+                      <div className="px-4 py-3 bg-[#fbfaf7] border-b border-gray-100 font-bold text-sm">
+                        {l.title}
+                      </div>
+                      <div className="divide-y divide-gray-100">
+                        {l.items.map((it) => (
+                          <div key={it.id} className="px-4 py-3 flex items-center justify-between text-sm">
+                            <span className={it.completed ? 'line-through text-gray-400' : 'text-gray-900 font-medium'}>
+                              {it.completed ? '☑' : '☐'} {it.title}
+                            </span>
+                            <span className="text-[11px] text-gray-400">
+                              {it.clientCanCheck ? 'Client can check off' : 'View only'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {clientPreviewData.messages.map((m) => (
+                    <div key={m.id} className="p-4 border border-gray-200 rounded-2xl">
+                      <div className="font-bold text-sm">{m.title}</div>
+                      <p className="text-xs text-gray-600 mt-1 whitespace-pre-wrap">{m.body}</p>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* TAB 1: BASECAMP TO-DO LISTS */}
+            {activeTab === 'todos' && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs text-gray-500 flex flex-wrap items-center gap-3">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                      <Lock className="w-3 h-3" /> Team Only (Default)
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                      <Eye className="w-3 h-3" /> Client Sees
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAddList(!showAddList)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> New To-Do List
+                  </button>
+                </div>
+
+                {showAddList && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!newListTitle.trim()) return;
+                      await mutate({
+                        action: 'add_list',
+                        title: newListTitle.trim(),
+                        description: newListDesc.trim(),
+                        visibleToClient: newListVisible,
+                      });
+                      setNewListTitle('');
+                      setNewListDesc('');
+                      setNewListVisible(false);
+                      setShowAddList(false);
+                    }}
+                    className="bg-white rounded-2xl border border-[#D4AF37] p-5 shadow-sm space-y-3"
+                  >
+                    <input
+                      type="text"
+                      value={newListTitle}
+                      onChange={(e) => setNewListTitle(e.target.value)}
+                      placeholder="List title (e.g., Inspection Repairs & Credits)"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm font-bold"
+                      autoFocus
+                    />
+                    <input
+                      type="text"
+                      value={newListDesc}
+                      onChange={(e) => setNewListDesc(e.target.value)}
+                      placeholder="Optional short description..."
+                      className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs"
+                    />
+                    <div className="flex items-center justify-between pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setNewListVisible(!newListVisible)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                          newListVisible
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {newListVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                        {newListVisible ? 'Client Can See List' : 'Team Only List'}
+                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowAddList(false)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold text-gray-500"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-4 py-1.5 rounded-lg bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Add List
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                )}
+
+                {project.todoLists
+                  .filter((l) => !l.archived)
+                  .map((list) => {
+                    const openItems = list.items.filter((i) => !i.completed);
+                    const doneItems = list.items.filter((i) => i.completed);
+                    const showDone = Boolean(showCompletedMap[list.id]);
+
+                    return (
+                      <div
+                        key={list.id}
+                        className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden"
+                      >
+                        {/* List Header */}
+                        <div className="px-5 py-4 bg-[#fbfaf7] border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h3 className="text-base sm:text-lg font-extrabold text-gray-900">
+                                {list.title}
+                              </h3>
+                              <span className="text-xs font-bold text-gray-400">
+                                ({doneItems.length}/{list.items.length})
+                              </span>
+                            </div>
+                            {list.description && (
+                              <p className="text-xs text-gray-500 mt-0.5">{list.description}</p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                mutate({
+                                  action: 'update_list',
+                                  listId: list.id,
+                                  visibleToClient: !list.visibleToClient,
+                                })
+                              }
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                                list.visibleToClient
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {list.visibleToClient ? (
+                                <>
+                                  <Eye className="w-3.5 h-3.5" /> Client Sees List
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="w-3.5 h-3.5" /> Team Only List
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => mutate({ action: 'delete_list', listId: list.id })}
+                              className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 cursor-pointer"
+                              title="Delete list"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Open Items */}
+                        <div className="divide-y divide-gray-100">
+                          {openItems.map((item) => (
+                            <div
+                              key={item.id}
+                              className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/70"
+                            >
+                              <div className="flex items-start gap-3 min-w-0 flex-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    mutate({
+                                      action: 'toggle_todo',
+                                      listId: list.id,
+                                      itemId: item.id,
+                                      completed: true,
+                                    })
+                                  }
+                                  className="mt-0.5 text-gray-400 hover:text-emerald-600 shrink-0 cursor-pointer"
+                                >
+                                  <Circle className="w-5 h-5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedTodoRef({ listId: list.id, itemId: item.id })
+                                  }
+                                  className="text-left min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <div className="text-sm font-semibold text-gray-900">
+                                    {item.title}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-gray-500">
+                                    {item.notes && (
+                                      <span className="text-gray-500 truncate max-w-xs">
+                                        Notes added
+                                      </span>
+                                    )}
+                                    {item.comments.length > 0 && (
+                                      <span className="inline-flex items-center gap-1 text-[#9A7D3A] font-semibold">
+                                        <MessageSquare className="w-3 h-3" /> {item.comments.length}
+                                      </span>
+                                    )}
+                                  </div>
+                                </button>
+                              </div>
+
+                              {/* Inline Controls: Assignee, Due Date, Client Sees, Client Can Check */}
+                              <div className="flex flex-wrap items-center gap-1.5 pl-8 sm:pl-0 shrink-0">
+                                <select
+                                  value={item.assignee}
+                                  onChange={(e) =>
+                                    mutate({
+                                      action: 'update_todo',
+                                      listId: list.id,
+                                      itemId: item.id,
+                                      assignee: e.target.value as AssigneeRole,
+                                    })
+                                  }
+                                  className="px-2 py-1 rounded-lg border border-gray-200 text-[11px] font-semibold bg-white"
+                                >
+                                  <option value="mark">Mark</option>
+                                  <option value="rachael">Rachael</option>
+                                  <option value="client">Client</option>
+                                  <option value="unassigned">Unassigned</option>
+                                </select>
+
+                                <input
+                                  type="date"
+                                  value={item.dueDate || ''}
+                                  onChange={(e) =>
+                                    mutate({
+                                      action: 'update_todo',
+                                      listId: list.id,
+                                      itemId: item.id,
+                                      dueDate: e.target.value,
+                                    })
+                                  }
+                                  className="px-2 py-1 rounded-lg border border-gray-200 text-[11px] bg-white"
+                                />
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    mutate({
+                                      action: 'update_todo',
+                                      listId: list.id,
+                                      itemId: item.id,
+                                      visibleToClient: !item.visibleToClient,
+                                    })
+                                  }
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
+                                    list.visibleToClient && item.visibleToClient
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                                  }`}
+                                  title={
+                                    !list.visibleToClient
+                                      ? 'Parent list is currently Team Only'
+                                      : 'Toggle client visibility'
+                                  }
+                                >
+                                  {item.visibleToClient ? (
+                                    <Eye className="w-3 h-3" />
+                                  ) : (
+                                    <Lock className="w-3 h-3" />
+                                  )}
+                                  {item.visibleToClient ? 'Client Sees' : 'Team Only'}
+                                </button>
+
+                                {item.visibleToClient && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      mutate({
+                                        action: 'update_todo',
+                                        listId: list.id,
+                                        itemId: item.id,
+                                        clientCanCheck: !item.clientCanCheck,
+                                      })
+                                    }
+                                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                                      item.clientCanCheck
+                                        ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                        : 'bg-gray-50 text-gray-500 border-gray-200'
+                                    }`}
+                                    title="Allow client to check this box in their portal"
+                                  >
+                                    {item.clientCanCheck ? '☑ Client Checks' : 'View Only'}
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedTodoRef({ listId: list.id, itemId: item.id })
+                                  }
+                                  className="px-2.5 py-1 rounded-lg border border-gray-200 text-[11px] font-bold text-gray-600 hover:border-[#D4AF37] cursor-pointer"
+                                >
+                                  Notes
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    mutate({
+                                      action: 'delete_todo',
+                                      listId: list.id,
+                                      itemId: item.id,
+                                    })
+                                  }
+                                  className="p-1 text-gray-300 hover:text-red-500 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Inline Add To-Do */}
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const t = (inlineTodoTitles[list.id] || '').trim();
+                            if (!t) return;
+                            await mutate({
+                              action: 'add_todo',
+                              listId: list.id,
+                              title: t,
+                              visibleToClient: false,
+                            });
+                            setInlineTodoTitles((prev) => ({ ...prev, [list.id]: '' }));
+                          }}
+                          className="px-5 py-3 bg-gray-50/70 border-t border-gray-100 flex items-center gap-2"
+                        >
+                          <Plus className="w-4 h-4 text-gray-400 shrink-0" />
+                          <input
+                            type="text"
+                            value={inlineTodoTitles[list.id] || ''}
+                            onChange={(e) =>
+                              setInlineTodoTitles((prev) => ({ ...prev, [list.id]: e.target.value }))
+                            }
+                            placeholder="Add a to-do and press Enter (starts Team Only)..."
+                            className="flex-1 bg-transparent text-sm outline-none placeholder:text-gray-400"
+                          />
+                          {inlineTodoTitles[list.id]?.trim() && (
+                            <button
+                              type="submit"
+                              className="px-3 py-1 rounded-lg bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                            >
+                              Add
+                            </button>
+                          )}
+                        </form>
+
+                        {/* Collapsible Completed Items */}
+                        {doneItems.length > 0 && (
+                          <div className="border-t border-gray-100 px-5 py-2.5 bg-gray-50/40">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowCompletedMap((prev) => ({
+                                  ...prev,
+                                  [list.id]: !showDone,
+                                }))
+                              }
+                              className="text-xs font-bold text-gray-500 hover:text-gray-800 cursor-pointer"
+                            >
+                              {showDone
+                                ? `Hide ${doneItems.length} completed`
+                                : `Show ${doneItems.length} completed`}
+                            </button>
+                            {showDone && (
+                              <div className="mt-2 space-y-1.5">
+                                {doneItems.map((it) => (
+                                  <div
+                                    key={it.id}
+                                    className="flex items-center justify-between gap-2 text-xs text-gray-400"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        mutate({
+                                          action: 'toggle_todo',
+                                          listId: list.id,
+                                          itemId: it.id,
+                                          completed: false,
+                                        })
+                                      }
+                                      className="flex items-center gap-2 hover:text-gray-700 cursor-pointer"
+                                    >
+                                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                      <span className="line-through">{it.title}</span>
+                                    </button>
+                                    {it.completedBy && <span>by {it.completedBy}</span>}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+            {/* TAB 2: MESSAGE BOARD */}
+            {activeTab === 'messages' && (
+              <div className="space-y-5">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!msgTitle.trim() || !msgBody.trim()) return;
+                    await mutate({
+                      action: 'add_message',
+                      title: msgTitle.trim(),
+                      category: msgCategory,
+                      body: msgBody.trim(),
+                      visibleToClient: msgVisible,
+                    });
+                    setMsgTitle('');
+                    setMsgBody('');
+                    setMsgVisible(false);
+                  }}
+                  className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
+                >
+                  <h3 className="text-sm font-bold text-gray-900">Post a Message / Update</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      type="text"
+                      value={msgTitle}
+                      onChange={(e) => setMsgTitle(e.target.value)}
+                      placeholder="Headline (e.g., Inspection Results & Next Steps)"
+                      className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold"
+                    />
+                    <select
+                      value={msgCategory}
+                      onChange={(e) => setMsgCategory(e.target.value as any)}
+                      className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
+                    >
+                      <option value="Update">Update</option>
+                      <option value="Announcement">Announcement</option>
+                      <option value="Question">Question</option>
+                      <option value="Decision">Decision</option>
+                    </select>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={msgBody}
+                    onChange={(e) => setMsgBody(e.target.value)}
+                    placeholder="Write your update or internal strategy note..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                  />
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setMsgVisible(!msgVisible)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                        msgVisible
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}
+                    >
+                      {msgVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                      {msgVisible ? 'Client Can See Update' : 'Team Only Note'}
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold cursor-pointer"
+                    >
+                      Post Message
+                    </button>
+                  </div>
+                </form>
+
+                {project.messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-700 text-[10px] font-bold uppercase mr-2">
+                          {m.category}
+                        </span>
+                        <span className="text-base font-bold text-gray-900">{m.title}</span>
+                        <div className="text-xs text-gray-400 mt-0.5">
+                          Posted by {m.authorName} on {new Date(m.createdAt).toLocaleString()}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            mutate({
+                              action: 'update_message',
+                              messageId: m.id,
+                              visibleToClient: !m.visibleToClient,
+                            })
+                          }
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                            m.visibleToClient
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {m.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                          {m.visibleToClient ? 'Client Sees' : 'Team Only'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => mutate({ action: 'delete_message', messageId: m.id })}
+                          className="p-1 text-gray-400 hover:text-red-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
+                      {m.body}
+                    </p>
+                    {m.comments.length > 0 && (
+                      <div className="pt-2 border-t border-gray-100 space-y-2">
+                        {m.comments.map((c) => (
+                          <div key={c.id} className="bg-gray-50 rounded-xl p-3 text-xs">
+                            <span className="font-bold">{c.authorName}:</span> {c.body}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* TAB 3: KEY DATES & FLORIDA CONTRACT DEADLINES */}
+            {activeTab === 'dates' && (
+              <div className="space-y-5">
+                {/* Auto-Fill Florida Contract Deadlines Box */}
+                <div className="bg-[#fdf8eb] border border-[#D4AF37]/50 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                      <Sparkles className="w-4 h-4 text-[#9A7D3A]" />
+                      Auto-Fill Florida Contract Deadlines
+                    </div>
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Pick the date the contract was signed to automatically populate Deposit, Inspection, Condo/HOA, Loan Approval, Survey &amp; Closing dates (all start Team Only).
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      type="date"
+                      value={contractDateInput}
+                      onChange={(e) => setContractDateInput(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-xs font-semibold"
+                    />
+                    <button
+                      type="button"
+                      disabled={!contractDateInput}
+                      onClick={() =>
+                        mutate({
+                          action: 'apply_contract_deadlines',
+                          contractSignedDate: contractDateInput,
+                        })
+                      }
+                      className="px-4 py-2 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      Generate Dates
+                    </button>
+                  </div>
+                </div>
+
+                {/* Add Single Milestone */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!msTitle.trim() || !msDate) return;
+                    await mutate({
+                      action: 'add_milestone',
+                      title: msTitle.trim(),
+                      date: msDate,
+                      notes: msNotes.trim(),
+                      visibleToClient: msVisible,
+                    });
+                    setMsTitle('');
+                    setMsDate('');
+                    setMsNotes('');
+                    setMsVisible(false);
+                  }}
+                  className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                      Milestone Title
+                    </label>
+                    <input
+                      type="text"
+                      value={msTitle}
+                      onChange={(e) => setMsTitle(e.target.value)}
+                      placeholder="e.g., Appraisal Inspection"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                      Date
+                    </label>
+                    <input
+                      type="date"
+                      value={msDate}
+                      onChange={(e) => setMsDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMsVisible(!msVisible)}
+                      className={`p-2 rounded-xl border cursor-pointer ${
+                        msVisible
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}
+                      title={msVisible ? 'Client Sees' : 'Team Only'}
+                    >
+                      {msVisible ? <Eye className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 py-2 px-4 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Add Date
+                    </button>
+                  </div>
+                </form>
+
+                {/* List of Milestones */}
+                <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
+                  {project.milestones.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-gray-500">
+                      No key dates yet — add one above or use Auto-Fill Florida Contract Deadlines.
+                    </div>
+                  ) : (
+                    project.milestones.map((ms) => (
+                      <div key={ms.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              mutate({
+                                action: 'update_milestone',
+                                milestoneId: ms.id,
+                                completed: !ms.completed,
+                              })
+                            }
+                            className="text-gray-400 hover:text-emerald-600 cursor-pointer shrink-0"
+                          >
+                            {ms.completed ? (
+                              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                            ) : (
+                              <Circle className="w-5 h-5" />
+                            )}
+                          </button>
+                          <div className="min-w-0">
+                            <div
+                              className={`text-sm font-bold ${
+                                ms.completed ? 'line-through text-gray-400' : 'text-gray-900'
+                              }`}
+                            >
+                              {ms.title}
+                            </div>
+                            {ms.notes && <div className="text-xs text-gray-500">{ms.notes}</div>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="px-2.5 py-1 rounded-lg bg-gray-100 text-xs font-bold text-gray-800">
+                            {ms.date}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              mutate({
+                                action: 'update_milestone',
+                                milestoneId: ms.id,
+                                visibleToClient: !ms.visibleToClient,
+                              })
+                            }
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
+                              ms.visibleToClient
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {ms.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                            {ms.visibleToClient ? 'Client Sees' : 'Team Only'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => mutate({ action: 'delete_milestone', milestoneId: ms.id })}
+                            className="p-1 text-gray-300 hover:text-red-500 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: DOCS & LINKS */}
+            {activeTab === 'docs' && (
+              <div className="space-y-5">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!docTitle.trim() || !docUrl.trim()) return;
+                    await mutate({
+                      action: 'add_doc',
+                      title: docTitle.trim(),
+                      url: docUrl.trim(),
+                      category: docCat,
+                      notes: docNotes.trim(),
+                      visibleToClient: docVisible,
+                    });
+                    setDocTitle('');
+                    setDocUrl('');
+                    setDocNotes('');
+                    setDocVisible(false);
+                  }}
+                  className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
+                >
+                  <h3 className="text-sm font-bold text-gray-900">Add Document or Resource Link</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      type="text"
+                      value={docTitle}
+                      onChange={(e) => setDocTitle(e.target.value)}
+                      placeholder="Title (e.g., Executed Contract PDF)"
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                    <input
+                      type="url"
+                      value={docUrl}
+                      onChange={(e) => setDocUrl(e.target.value)}
+                      placeholder="https://drive.google.com/... or DocuSign link"
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                    <select
+                      value={docCat}
+                      onChange={(e) => setDocCat(e.target.value as any)}
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white"
+                    >
+                      <option value="Contract">Contract</option>
+                      <option value="Inspection">Inspection</option>
+                      <option value="Disclosure">Disclosure</option>
+                      <option value="Marketing">Marketing</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setDocVisible(!docVisible)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                        docVisible
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}
+                    >
+                      {docVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                      {docVisible ? 'Client Can See Link' : 'Team Only Link'}
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Save Link
+                    </button>
+                  </div>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100">
+                  {project.docLinks.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-gray-500">
+                      No links added yet.
+                    </div>
+                  ) : (
+                    project.docLinks.map((d) => (
+                      <div key={d.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                        <a
+                          href={d.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2 min-w-0 font-semibold text-sm text-gray-900 hover:text-[#9A7D3A]"
+                        >
+                          <ExternalLink className="w-4 h-4 shrink-0 text-[#9A7D3A]" />
+                          <span className="truncate">{d.title}</span>
+                          <span className="px-2 py-0.5 rounded bg-gray-100 text-[10px] font-bold text-gray-600">
+                            {d.category}
+                          </span>
+                        </a>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              mutate({
+                                action: 'update_doc',
+                                docId: d.id,
+                                visibleToClient: !d.visibleToClient,
+                              })
+                            }
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
+                              d.visibleToClient
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {d.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                            {d.visibleToClient ? 'Client Sees' : 'Team Only'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => mutate({ action: 'delete_doc', docId: d.id })}
+                            className="p-1 text-gray-300 hover:text-red-500 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 5: DEAL TEAM CONTACTS */}
+            {activeTab === 'team' && (
+              <div className="space-y-5">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!ctcRole.trim() || !ctcName.trim()) return;
+                    await mutate({
+                      action: 'add_contact',
+                      role: ctcRole.trim(),
+                      name: ctcName.trim(),
+                      company: ctcCompany.trim(),
+                      phone: ctcPhone.trim(),
+                      email: ctcEmail.trim(),
+                      visibleToClient: ctcVisible,
+                    });
+                    setCtcName('');
+                    setCtcCompany('');
+                    setCtcPhone('');
+                    setCtcEmail('');
+                    setCtcVisible(false);
+                  }}
+                  className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
+                >
+                  <h3 className="text-sm font-bold text-gray-900">
+                    Attach Deal Team Contact (Title, Lender, Inspector, Insurance, etc.)
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      type="text"
+                      value={ctcRole}
+                      onChange={(e) => setCtcRole(e.target.value)}
+                      placeholder="Role (e.g., Title Closer)"
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                    <input
+                      type="text"
+                      value={ctcName}
+                      onChange={(e) => setCtcName(e.target.value)}
+                      placeholder="Full Name *"
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                    <input
+                      type="text"
+                      value={ctcCompany}
+                      onChange={(e) => setCtcCompany(e.target.value)}
+                      placeholder="Company"
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="tel"
+                      value={ctcPhone}
+                      onChange={(e) => setCtcPhone(e.target.value)}
+                      placeholder="Phone"
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                    <input
+                      type="email"
+                      value={ctcEmail}
+                      onChange={(e) => setCtcEmail(e.target.value)}
+                      placeholder="Email"
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setCtcVisible(!ctcVisible)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                        ctcVisible
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}
+                    >
+                      {ctcVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                      {ctcVisible ? 'Client Can See Contact' : 'Team Only Contact'}
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Add Contact
+                    </button>
+                  </div>
+                </form>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {project.dealTeam.map((c) => (
+                    <div
+                      key={c.id}
+                      className="bg-white rounded-2xl border border-gray-200 p-4 flex items-start justify-between gap-3"
+                    >
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#9A7D3A]">
+                          {c.role}
+                        </span>
+                        <div className="font-bold text-gray-900">
+                          {c.name} {c.company ? `· ${c.company}` : ''}
+                        </div>
+                        <div className="text-xs text-gray-500 mt-1 space-x-3">
+                          {c.phone && <a href={`tel:${c.phone}`}>{c.phone}</a>}
+                          {c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            mutate({
+                              action: 'update_contact',
+                              contactId: c.id,
+                              visibleToClient: !c.visibleToClient,
+                            })
+                          }
+                          className={`p-1.5 rounded-lg border cursor-pointer ${
+                            c.visibleToClient
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {c.visibleToClient ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => mutate({ action: 'delete_contact', contactId: c.id })}
+                          className="p-1.5 text-gray-300 hover:text-red-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 6: CALL & SHOWING TOUCH LOG (TEAM ONLY) */}
+            {activeTab === 'calls' && (
+              <div className="space-y-5">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!callNoteDraft.trim()) return;
+                    await mutate({ action: 'add_call_log', note: callNoteDraft.trim() });
+                    setCallNoteDraft('');
+                  }}
+                  className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-gray-900">Log a Call, Text, or Showing Note</h3>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold">
+                      <Lock className="w-3 h-3" /> Always Team Only
+                    </span>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={callNoteDraft}
+                    onChange={(e) => setCallNoteDraft(e.target.value)}
+                    placeholder="Quick note (clears Silence Radar automatically)..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Log Touch
+                    </button>
+                  </div>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100">
+                  {project.callLog.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-gray-500">No logged calls or showings yet.</div>
+                  ) : (
+                    project.callLog.map((c) => (
+                      <div key={c.id} className="px-5 py-3.5 flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-bold text-gray-900">
+                            {c.authorName}{' '}
+                            <span className="text-gray-400 font-normal">
+                              · {new Date(c.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                          <p className="text-sm text-gray-700 mt-1 whitespace-pre-wrap">{c.note}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => mutate({ action: 'delete_call_log', callId: c.id })}
+                          className="p-1 text-gray-300 hover:text-red-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* TO-DO DETAIL DRAWER (MULTI-LINE NOTES + THREADED COMMENTS WITH TEAM WHISPER MODE) */}
+      {selectedTodoObj && (
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex justify-end"
+          onClick={() => setSelectedTodoRef(null)}
+        >
+          <div
+            className="w-full max-w-lg bg-white h-full shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-[#fbfaf7] border-b border-gray-200 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#9A7D3A]">
+                {selectedTodoObj.list.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedTodoRef(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1 space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">{selectedTodoObj.item.title}</h2>
+                <div className="flex flex-wrap items-center gap-2 mt-2">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                      selectedTodoObj.list.visibleToClient && selectedTodoObj.item.visibleToClient
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    {selectedTodoObj.list.visibleToClient && selectedTodoObj.item.visibleToClient ? (
+                      <>
+                        <Eye className="w-3 h-3" /> Client Sees This To-Do
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-3 h-3" /> Team Only
+                      </>
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              {/* Multi-line Notes */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500">
+                  Task Notes (Shared if Task Is Shared)
+                </label>
+                <textarea
+                  rows={5}
+                  value={notesDraft}
+                  onChange={(e) => setNotesDraft(e.target.value)}
+                  placeholder="Add helpful context, vendor phone numbers, gate codes, or instructions..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-[#fbfaf7] focus:bg-white"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={savingNotes}
+                    onClick={async () => {
+                      setSavingNotes(true);
+                      await mutate({
+                        action: 'update_todo',
+                        listId: selectedTodoObj.list.id,
+                        itemId: selectedTodoObj.item.id,
+                        notes: notesDraft,
+                      });
+                      setSavingNotes(false);
+                    }}
+                    className="px-4 py-1.5 rounded-lg bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                  >
+                    {savingNotes ? 'Saving...' : 'Save Notes'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Threaded Comments with Team Whisper vs Client Sees */}
+              <div className="space-y-3 pt-4 border-t border-gray-100">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                  Comments &amp; Whisper Notes ({selectedTodoObj.item.comments.length})
+                </h3>
+
+                {selectedTodoObj.item.comments.map((c) => (
+                  <div
+                    key={c.id}
+                    className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
+                      c.visibleToClient
+                        ? 'bg-white border-gray-200'
+                        : 'bg-amber-50/70 border-amber-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-gray-900">
+                        {c.authorName}{' '}
+                        {c.authorRole === 'client' && (
+                          <span className="text-emerald-700 font-semibold">(Client)</span>
+                        )}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {c.authorRole === 'agent' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              mutate({
+                                action: 'toggle_comment_visibility',
+                                listId: selectedTodoObj.list.id,
+                                itemId: selectedTodoObj.item.id,
+                                commentId: c.id,
+                              })
+                            }
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                              c.visibleToClient
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-amber-100 text-amber-900'
+                            }`}
+                          >
+                            {c.visibleToClient ? (
+                              <>
+                                <Eye className="w-2.5 h-2.5" /> Client Sees
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="w-2.5 h-2.5" /> Team Whisper
+                              </>
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            mutate({
+                              action: 'delete_todo_comment',
+                              listId: selectedTodoObj.list.id,
+                              itemId: selectedTodoObj.item.id,
+                              commentId: c.id,
+                            })
+                          }
+                          className="text-gray-300 hover:text-red-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-gray-700 whitespace-pre-wrap">{c.body}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Add Comment Box */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!commentDraft.trim()) return;
+                await mutate({
+                  action: 'add_todo_comment',
+                  listId: selectedTodoObj.list.id,
+                  itemId: selectedTodoObj.item.id,
+                  body: commentDraft.trim(),
+                  visibleToClient: commentVisible,
+                });
+                setCommentDraft('');
+              }}
+              className="p-4 border-t border-gray-200 bg-gray-50 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setCommentVisible(!commentVisible)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                    commentVisible
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
+                >
+                  {commentVisible ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                  {commentVisible ? 'Reply Visible to Client' : 'Team Whisper (Hidden From Client)'}
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                  placeholder="Write a comment or team whisper..."
+                  className="flex-1 px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" /> Post
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CLIENT ACCESS & KILL-SWITCH DRAWER */}
+      {showAccessDrawer && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowAccessDrawer(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold">Client Portal Access &amp; Kill Switch</h2>
+                <p className="text-[11px] text-white/65">
+                  Control when {project.clientName} can open their private link.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAccessDrawer(false)}
+                className="p-1.5 rounded-lg text-white/60 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {/* Kill Switch Status Buttons */}
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2">
+                  Portal Access Status
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'active', label: 'Active', cls: 'bg-emerald-600 text-white' },
+                    { id: 'paused', label: 'Paused', cls: 'bg-amber-500 text-white' },
+                    { id: 'revoked', label: 'Cut Off', cls: 'bg-red-600 text-white' },
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => mutate({ action: 'update_access', status: st.id })}
+                      className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                        project.access.status === st.id
+                          ? st.cls
+                          : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Optional PIN + Expiry */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">
+                    Optional PIN
+                  </label>
+                  <input
+                    type="text"
+                    value={pinDraft}
+                    onChange={(e) => setPinDraft(e.target.value)}
+                    placeholder="None (1-tap link)"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">
+                    Auto-Expire Date
+                  </label>
+                  <input
+                    type="date"
+                    value={expiresDraft}
+                    onChange={(e) => setExpiresDraft(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  mutate({
+                    action: 'update_access',
+                    pin: pinDraft,
+                    expiresAt: expiresDraft,
+                  })
+                }
+                className="w-full py-2.5 rounded-xl bg-[#111111] text-white text-xs font-bold hover:bg-[#D4AF37] hover:text-[#111111] cursor-pointer"
+              >
+                Save PIN &amp; Expiration Settings
+              </button>
+
+              {/* Regenerate Link */}
+              <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
+                <div className="text-xs text-gray-500">
+                  <div>
+                    Last client visit:{' '}
+                    <strong>
+                      {project.access.lastClientVisitAt
+                        ? new Date(project.access.lastClientVisitAt).toLocaleString()
+                        : 'Never'}
+                    </strong>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => mutate({ action: 'regenerate_token' })}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 text-xs font-bold cursor-pointer shrink-0"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> New Link (Kills Old)
+                </button>
+              </div>
+
+              {/* Archive / Delete Project */}
+              <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() =>
+                    mutate({
+                      action: 'update_meta',
+                      status: project.status === 'archived' ? 'active' : 'archived',
+                    })
+                  }
+                  className="text-xs font-bold text-gray-600 hover:text-gray-900 underline cursor-pointer"
+                >
+                  {project.status === 'archived' ? 'Restore Project' : 'Archive Project'}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!confirm('Permanently delete this project?')) return;
+                    await fetch(`/api/projects/${project.id}`, { method: 'DELETE' });
+                    router.push('/clickme/projects');
+                  }}
+                  className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
+                >
+                  Delete Permanently
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ProjectWorkspacePage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-gray-500">Loading workspace...</div>}>
+      <ProjectWorkspaceContent />
+    </Suspense>
+  );
+}
+

@@ -1013,6 +1013,16 @@ function NetworkCRMContent() {
                   Email
                 </button>
               )}
+              {!isAddingLead && (
+                <button
+                  type="button"
+                  onClick={() => router.push(`/clickme/projects?newFromLead=${selectedLead.id}`)}
+                  style={{ background: '#D4AF37', color: '#111111', border: 'none', padding: '0.4rem 0.9rem', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}
+                  title="Open a Basecamp-style Client Project for this contact"
+                >
+                  + Start Project
+                </button>
+              )}
               {!isAddingLead && !isEditingLead && (
                 <button onClick={() => setIsEditingLead(true)} style={{ background: '#e5e7eb', color: '#374151', border: 'none', padding: '0.4rem 1rem', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}>
                   Edit

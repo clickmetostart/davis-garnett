@@ -1,322 +1,581 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import {
+  CalendarClock,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Flame,
+  FolderKanban,
+  ArrowRight,
+  Plus,
+  PhoneCall,
+  Image as ImageIcon,
+  Users,
+  Sparkles,
+} from 'lucide-react';
+import type { ProjectDocument, ProjectSummary } from '@/types/projects';
 
-export default function DashboardHub() {
-  const router = useRouter();
+export default function TodayCommandCenter() {
   const [user, setUser] = useState<any>(null);
-  const [onboardingData, setOnboardingData] = useState<any>(null);
+  const [ownerFilter, setOwnerFilter] = useState<'both' | 'mark' | 'rachael'>('both');
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [fullProjects, setFullProjects] = useState<ProjectDocument[]>([]);
+  const [leads, setLeads] = useState<any[]>([]);
+  const [pendingImages, setPendingImages] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    document.body.style.overflow = 'auto';
-    
-    Promise.all([
-      fetch('/api/auth/me').then(res => res.json()),
-      fetch('/api/settings').then(res => res.json())
-    ]).then(([userData, settingsData]) => {
-      if (userData?.user) setUser(userData.user);
-      if (settingsData?.onboarding) setOnboardingData(settingsData.onboarding);
-      setLoading(false);
-    }).catch(err => {
-      console.error('Failed to load dashboard data', err);
-      setLoading(false);
-    });
+  const loadData = useCallback(async () => {
+    try {
+      const [meRes, projRes, leadsRes, imgRes] = await Promise.all([
+        fetch('/api/auth/me').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/projects?full=1').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/leads').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/image-reviews').then((r) => r.json()).catch(() => ({})),
+      ]);
 
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
+      if (meRes?.user) {
+        setUser(meRes.user);
+      }
+      if (Array.isArray(projRes?.projects)) setProjects(projRes.projects);
+      if (Array.isArray(projRes?.fullProjects)) setFullProjects(projRes.fullProjects);
+      if (Array.isArray(leadsRes?.leads)) setLeads(leadsRes.leads);
+
+      if (imgRes && typeof imgRes === 'object') {
+        const reviews = imgRes.reviews || imgRes;
+        const flaggedOrUnreviewed = Object.values(reviews || {}).filter(
+          (v: any) => v?.status === 'flagged' || v?.status === 'placeholder_queued'
+        ).length;
+        setPendingImages(flaggedOrUnreviewed);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadData();
+    const onRefresh = () => loadData();
+    window.addEventListener('clickme:data-updated', onRefresh);
+    return () => window.removeEventListener('clickme:data-updated', onRefresh);
+  }, [loadData]);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const sevenDaysIso = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().slice(0, 10);
+  }, []);
+
+  const visibleProjects = useMemo(() => {
+    return fullProjects.filter((p) => {
+      if (p.status !== 'active') return false;
+      if (ownerFilter === 'both') return true;
+      return p.ownerAgent === ownerFilter || p.ownerAgent === 'both';
+    });
+  }, [fullProjects, ownerFilter]);
+
+  const attentionTodos = useMemo(() => {
+    const items: Array<{
+      projectId: string;
+      projectTitle: string;
+      clientName: string;
+      listId: string;
+      itemId: string;
+      title: string;
+      dueDate?: string;
+      assignee: string;
+      isOverdue: boolean;
+    }> = [];
+
+    for (const p of visibleProjects) {
+      for (const list of p.todoLists || []) {
+        if (list.archived) continue;
+        for (const it of list.items || []) {
+          if (it.completed) continue;
+          if (ownerFilter !== 'both' && it.assignee !== ownerFilter && it.assignee !== 'unassigned') {
+            continue;
+          }
+          const isOverdue = Boolean(it.dueDate && it.dueDate < todayIso);
+          const isDueSoon = Boolean(it.dueDate && it.dueDate <= sevenDaysIso);
+          if (isOverdue || isDueSoon || !it.dueDate) {
+            items.push({
+              projectId: p.id,
+              projectTitle: p.title,
+              clientName: p.clientName,
+              listId: list.id,
+              itemId: it.id,
+              title: it.title,
+              dueDate: it.dueDate,
+              assignee: it.assignee,
+              isOverdue,
+            });
+          }
+        }
+      }
+    }
+
+    return items
+      .sort((a, b) => {
+        if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+        if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+        if (a.dueDate) return -1;
+        if (b.dueDate) return 1;
+        return 0;
+      })
+      .slice(0, 12);
+  }, [visibleProjects, ownerFilter, todayIso, sevenDaysIso]);
+
+  const upcomingDeadlines = useMemo(() => {
+    const list: Array<{
+      projectId: string;
+      projectTitle: string;
+      clientName: string;
+      title: string;
+      date: string;
+      daysLeft: number;
+    }> = [];
+
+    const nowMs = new Date(`${todayIso}T00:00:00Z`).getTime();
+
+    for (const p of visibleProjects) {
+      for (const ms of p.milestones || []) {
+        if (ms.completed || !ms.date) continue;
+        const msMs = new Date(`${ms.date}T00:00:00Z`).getTime();
+        const daysLeft = Math.round((msMs - nowMs) / (1000 * 60 * 60 * 24));
+        if (daysLeft <= 14) {
+          list.push({
+            projectId: p.id,
+            projectTitle: p.title,
+            clientName: p.clientName,
+            title: ms.title,
+            date: ms.date,
+            daysLeft,
+          });
+        }
+      }
+    }
+    return list.sort((a, b) => a.daysLeft - b.daysLeft).slice(0, 10);
+  }, [visibleProjects, todayIso]);
+
+  const recentActivity = useMemo(() => {
+    const acts: Array<{
+      id: string;
+      summary: string;
+      createdAt: string;
+      href: string;
+      kind: 'portal' | 'lead';
+    }> = [];
+
+    for (const p of visibleProjects) {
+      for (const a of p.recentClientActivity || []) {
+        acts.push({
+          id: a.id,
+          summary: a.summary,
+          createdAt: a.createdAt,
+          href: a.targetUrl || `/clickme/projects/${p.id}`,
+          kind: 'portal',
+        });
+      }
+    }
+
+    for (const l of leads.slice(0, 5)) {
+      const name = `${l.firstName || ''} ${l.lastName || ''}`.trim() || l.email || 'New Lead';
+      acts.push({
+        id: `lead-${l.id}`,
+        summary: `Lead: ${name} (${l.status || 'New'})`,
+        createdAt: l.date || new Date().toISOString(),
+        href: '/clickme/crm?view=team',
+        kind: 'lead',
+      });
+    }
+
+    return acts
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 8);
+  }, [visibleProjects, leads]);
+
+  const silenceAlerts = useMemo(() => {
+    const now = Date.now();
+    const alerts: Array<{
+      id: string;
+      name: string;
+      sub: string;
+      daysSilent: number;
+      type: 'project' | 'lead';
+      href: string;
+      projectId?: string;
+    }> = [];
+
+    for (const p of visibleProjects) {
+      const last = new Date(p.lastAgentTouchAt || p.updatedAt).getTime();
+      const days = Math.floor((now - last) / (1000 * 60 * 60 * 24));
+      if (days >= 5) {
+        alerts.push({
+          id: p.id,
+          name: p.title,
+          sub: `${p.clientName} · ${p.stage}`,
+          daysSilent: days,
+          type: 'project',
+          href: `/clickme/projects/${p.id}`,
+          projectId: p.id,
+        });
+      }
+    }
+
+    for (const l of leads) {
+      if (l.status === 'Closed' || l.status === 'Archived') continue;
+      const last = new Date(l.date || 0).getTime();
+      if (!last) continue;
+      const days = Math.floor((now - last) / (1000 * 60 * 60 * 24));
+      if (days >= 14) {
+        const name = `${l.firstName || ''} ${l.lastName || ''}`.trim() || l.email || 'Contact';
+        alerts.push({
+          id: `lead-${l.id}`,
+          name,
+          sub: l.phone || l.email || 'CRM Contact',
+          daysSilent: days,
+          type: 'lead',
+          href: '/clickme/crm?view=team',
+        });
+      }
+    }
+
+    return alerts.sort((a, b) => b.daysSilent - a.daysSilent).slice(0, 8);
+  }, [visibleProjects, leads]);
+
+  const toggleTodoInline = async (projectId: string, listId: string, itemId: string) => {
+    await fetch(`/api/projects/${projectId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'toggle_todo', listId, itemId, completed: true }),
+    });
+    loadData();
+  };
 
   if (loading) {
     return (
-      <div style={{ flex: 1, backgroundColor: '#f9fafb', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
-        <p style={{ color: '#6b7280', fontWeight: 600 }}>Loading Command Center...</p>
+      <div className="p-8 flex items-center justify-center min-h-[70vh] text-gray-500 text-sm font-semibold">
+        Loading Today&apos;s Command Center...
       </div>
     );
   }
 
-  const steps = [
-    { 
-      id: 'profileSetup', 
-      title: 'Profile Setup', 
-      description: 'Configure your basic agent profile, headshot, and bio.', 
-      isCompleted: onboardingData?.profileSetup === true, 
-      actionLabel: 'Setup Profile',
-      route: '/clickme/settings',
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>
-    },
-    { 
-      id: 'communicationsSetup', 
-      title: 'Communications Hub', 
-      description: 'Configure your email signature and connect your Gmail account.', 
-      isCompleted: onboardingData?.communicationsSetup === true, 
-      actionLabel: 'Setup Communications',
-      route: '/clickme/communications',
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-    },
-    { 
-      id: 'officeLocationEntered', 
-      title: 'Office Location & SEO', 
-      description: 'Enter your physical office address to optimize for local SEO searches.', 
-      isCompleted: onboardingData?.officeLocationEntered === true, 
-      actionLabel: 'Enter Location',
-      route: '/clickme/locations',
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-    },
-    { 
-      id: 'teamSetupWalkthrough', 
-      title: 'Team Configuration', 
-      description: 'Learn how to invite team members and set their permissions.', 
-      isCompleted: onboardingData?.teamSetupWalkthrough === true, 
-      actionLabel: 'Start Walkthrough',
-      route: '/clickme/team',
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-    },
-    { 
-      id: 'analyticsAcknowledged', 
-      title: 'Analytics Dashboard', 
-      description: 'Review your Google Analytics connection (already set up by our team).', 
-      isCompleted: onboardingData?.analyticsAcknowledged === true, 
-      actionLabel: 'Review Analytics',
-      route: '/clickme/analytics',
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"></path><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path></svg>
-    },
-    { 
-      id: 'socialTraining', 
-      title: 'Social Media Connection', 
-      description: 'Learn how to connect your Meta, LinkedIn, and Google accounts.', 
-      isCompleted: onboardingData?.socialTraining === true, 
-      actionLabel: 'Social Training',
-      route: '/clickme/social',
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
-    },
-    { 
-      id: 'aiContentTraining', 
-      title: 'AI Content Training', 
-      description: 'Train the AI Content Pipeline on your brand voice and writing style.', 
-      isCompleted: onboardingData?.aiContentTraining === true, 
-      actionLabel: 'Configure AI',
-      route: '/clickme/content',
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-    },
-    { 
-      id: 'dummyClientEntered', 
-      title: 'CRM Setup & Mock Lead', 
-      description: 'Enter your first dummy lead to learn how the CRM and marketing lists work.', 
-      isCompleted: onboardingData?.dummyClientEntered === true, 
-      actionLabel: 'Inject Lead',
-      route: '/clickme/crm',
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-    },
-  ];
-
-  const completedCount = steps.filter(s => s.isCompleted).length;
-  const progressPercentage = Math.round((completedCount / steps.length) * 100);
-  const requiresOnboarding = progressPercentage < 100;
-
-  const handleActionClick = (route: string) => {
-    router.push(`${route}?walkthrough=true`);
-  };
-
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', color: '#111827', fontFamily: "'Inter', sans-serif", padding: '4rem 2rem', position: 'relative', overflow: 'hidden' }}>
-      
-      {/* Subtle Client Accent Gradient */}
-      <div style={{ position: 'absolute', top: '-20%', right: '-10%', width: '800px', height: '800px', background: 'radial-gradient(circle, rgba(79, 209, 197, 0.15) 0%, rgba(255,255,255,0) 70%)', borderRadius: '50%', pointerEvents: 'none', zIndex: 0 }}></div>
-
-      <div style={{ maxWidth: '1200px', margin: '0 auto', position: 'relative', zIndex: 1 }}>
-        
-        {/* Hub Header */}
-        <header style={{ marginBottom: requiresOnboarding ? '2rem' : '3rem' }}>
-          <h1 style={{ fontSize: '2.5rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: '#111827' }}>
-            {requiresOnboarding ? `Welcome, ${user?.firstName || 'to ClickMe'}` : 'Command Center'}
+    <div className="p-5 sm:p-8 max-w-[1440px] mx-auto space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block mb-1">
+            Davis &amp; Garnett Daily Workspace
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+            Good {new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 17 ? 'Afternoon' : 'Evening'},{' '}
+            {user?.firstName || 'Team'}
           </h1>
-          <p style={{ color: '#6b7280', margin: '0 0 1rem 0', fontSize: '1.1rem', fontWeight: 500 }}>
-            {requiresOnboarding ? "Let's build your perfect 100% automated marketing machine." : (user?.companyName || 'ClickMe Template')}
+          <p className="text-sm text-gray-500 mt-0.5">
+            Your daily to-dos, Florida contract clocks, client portal updates, and follow-up radar in one calm view.
           </p>
-          <div style={{ background: '#fef3c7', color: '#92400e', padding: '1rem', borderRadius: '8px', border: '1px solid #fcd34d', display: 'inline-block', maxWidth: '800px', textAlign: 'left', fontSize: '0.9rem', fontWeight: 500 }}>
-            <strong>Note:</strong> This is the default version of the ClickMe Dashboard for demonstration purposes. Custom real estate modules have not been programmed in yet and will be added when this system is placed onto its own dedicated URL.
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex bg-white border border-gray-200 rounded-xl p-1 shadow-xs">
+            {[
+              { id: 'both', label: 'All D&G' },
+              { id: 'mark', label: 'Mark' },
+              { id: 'rachael', label: 'Rachael' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOwnerFilter(opt.id as any)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  ownerFilter === opt.id
+                    ? 'bg-[#111111] text-white'
+                    : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
-        </header>
 
-        {/* --- ONBOARDING FUNNEL (Top Priority if Client is Incomplete) --- */}
-        {requiresOnboarding && (
-          <div style={{ marginBottom: '4rem' }}>
-            <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '2.5rem', marginBottom: '2.5rem', boxShadow: '0 10px 30px rgba(0,0,0,0.03)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1rem' }}>
-                <div>
-                  <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem', fontWeight: 800, color: '#111827' }}>System Initialization</h2>
-                  <p style={{ margin: 0, color: '#6b7280', fontSize: '0.9rem' }}>Please complete your onboarding walkthroughs to fully configure the dashboard.</p>
-                </div>
+          <Link
+            href="/clickme/projects?new=1"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D4AF37] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-bold transition-colors shadow-xs"
+          >
+            <Plus className="w-4 h-4" />
+            New Project
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Link
+          href="/clickme/projects"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200 hover:border-[#D4AF37] transition-colors shadow-xs"
+        >
+          <div className="flex items-center justify-between text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+            <span>Active Projects</span>
+            <FolderKanban className="w-4 h-4 text-[#9A7D3A]" />
+          </div>
+          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+            {projects.filter((p) => p.status === 'active').length}
+          </div>
+          <div className="text-xs text-gray-500 mt-1">Client &amp; deal workspaces</div>
+        </Link>
+
+        <Link
+          href="/clickme/schedule"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200 hover:border-[#D4AF37] transition-colors shadow-xs"
+        >
+          <div className="flex items-center justify-between text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+            <span>Upcoming Clocks</span>
+            <CalendarClock className="w-4 h-4 text-amber-600" />
+          </div>
+          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+            {upcomingDeadlines.length}
+          </div>
+          <div className="text-xs text-gray-500 mt-1">Contract dates in next 14 days</div>
+        </Link>
+
+        <Link
+          href="/clickme/crm?view=team"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200 hover:border-[#D4AF37] transition-colors shadow-xs"
+        >
+          <div className="flex items-center justify-between text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+            <span>People in CRM</span>
+            <Users className="w-4 h-4 text-blue-600" />
+          </div>
+          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">{leads.length}</div>
+          <div className="text-xs text-gray-500 mt-1">Shared Davis &amp; Garnett contacts</div>
+        </Link>
+
+        <Link
+          href="/clickme/image-review"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200 hover:border-[#D4AF37] transition-colors shadow-xs"
+        >
+          <div className="flex items-center justify-between text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+            <span>Photo Queue</span>
+            <ImageIcon className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">{pendingImages}</div>
+          <div className="text-xs text-gray-500 mt-1">Flagged / queued swaps</div>
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-[#9A7D3A]" />
+              <h2 className="font-bold text-gray-900">Needs Attention Today</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent('clickme:open-quick-add', { detail: { tab: 'todo' } })
+                )
+              }
+              className="text-xs font-bold text-[#9A7D3A] hover:underline cursor-pointer"
+            >
+              + Add To-Do
+            </button>
+          </div>
+          <div className="p-4 space-y-2 flex-1">
+            {attentionTodos.length === 0 ? (
+              <div className="py-10 text-center text-sm text-gray-500">
+                <p className="font-semibold text-gray-700 mb-1">You&apos;re caught up!</p>
+                <p className="text-xs mb-3">Create a Client Project to track deal tasks and share updates.</p>
+                <Link
+                  href="/clickme/projects?new=1"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#111111] text-white text-xs font-bold"
+                >
+                  Start First Project <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
-
-              {/* Checklist */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {steps.map((step) => (
-                  <div 
-                    key={step.id} 
-                    style={{ 
-                      background: step.isCompleted ? '#f8fafc' : '#ffffff', 
-                      border: `1px solid ${step.isCompleted ? '#a7f3d0' : '#e5e7eb'}`, 
-                      borderRadius: '12px', 
-                      padding: '1.5rem', 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '1.5rem', 
-                      transition: 'all 0.3s',
-                      boxShadow: step.isCompleted ? 'none' : '0 2px 4px rgba(0,0,0,0.02)'
-                    }}
+            ) : (
+              attentionTodos.map((t) => (
+                <div
+                  key={t.itemId}
+                  className="flex items-start justify-between gap-3 p-3 rounded-xl border border-gray-100 hover:border-gray-200 bg-[#fbfaf7]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleTodoInline(t.projectId, t.listId, t.itemId)}
+                    className="mt-0.5 text-gray-400 hover:text-emerald-600 shrink-0 cursor-pointer"
+                    title="Mark Complete"
                   >
-                    <div style={{ 
-                      width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
-                      background: step.isCompleted ? '#10b981' : '#f3f4f6',
-                      color: step.isCompleted ? '#ffffff' : '#9ca3af',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center'
-                    }}>
-                      {step.isCompleted ? (
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                      ) : (
-                        step.icon
-                      )}
+                    <Circle className="w-5 h-5" />
+                  </button>
+                  <Link href={`/clickme/projects/${t.projectId}`} className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-gray-900 truncate">{t.title}</div>
+                    <div className="text-xs text-gray-500 truncate">
+                      {t.projectTitle} · {t.clientName}
                     </div>
+                  </Link>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {t.dueDate && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          t.isOverdue
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {t.isOverdue ? `Overdue ${t.dueDate}` : t.dueDate}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
 
-                    <div style={{ flex: 1 }}>
-                      <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', fontWeight: 800, color: '#111827', textDecoration: step.isCompleted ? 'line-through' : 'none', opacity: step.isCompleted ? 0.6 : 1 }}>{step.title}</h3>
-                      <p style={{ margin: 0, color: '#6b7280', fontSize: '0.9rem', lineHeight: 1.5, opacity: step.isCompleted ? 0.6 : 1 }}>{step.description}</p>
-                    </div>
-
-                    <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center' }}>
-                      {step.isCompleted ? (
-                        <>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#10b981', fontWeight: 800, fontSize: '0.85rem', padding: '0.6rem 1.2rem', background: '#ecfdf5', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
-                            Completed Tour
-                          </div>
-                          <button 
-                            onClick={() => handleActionClick(step.route)}
-                            style={{ background: 'transparent', border: 'none', color: '#9ca3af', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}
-                          >
-                            Replay Tour
-                          </button>
-                        </>
-                      ) : (
-                        <button 
-                          onClick={() => handleActionClick(step.route)}
-                          style={{ 
-                            background: '#111827', color: '#ffffff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', fontSize: '0.85rem'
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 4px 8px -2px rgba(0, 0, 0, 0.2)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
-                        >
-                          Start Tour
-                        </button>
-                      )}
+        <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Clock className="w-5 h-5 text-amber-600" />
+              <h2 className="font-bold text-gray-900">Contract Clocks &amp; Key Dates</h2>
+            </div>
+            <Link href="/clickme/schedule" className="text-xs font-bold text-[#9A7D3A] hover:underline">
+              Full Schedule →
+            </Link>
+          </div>
+          <div className="p-4 space-y-2 flex-1">
+            {upcomingDeadlines.length === 0 ? (
+              <div className="py-10 text-center text-sm text-gray-500">
+                No deadlines in the next 14 days. Inside any project&apos;s <strong>Key Dates</strong> tab, you can auto-fill Florida Contract Deadlines in one click.
+              </div>
+            ) : (
+              upcomingDeadlines.map((d, i) => (
+                <Link
+                  key={`${d.projectId}-${i}`}
+                  href={`/clickme/projects/${d.projectId}?tab=dates`}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-100 hover:border-[#D4AF37] transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-gray-900 truncate">{d.title}</div>
+                    <div className="text-xs text-gray-500 truncate">
+                      {d.projectTitle} · {d.clientName}
                     </div>
                   </div>
-                ))}
-              </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                      d.daysLeft <= 2
+                        ? 'bg-red-100 text-red-700'
+                        : d.daysLeft <= 7
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-gray-100 text-gray-700'
+                    }`}
+                  >
+                    {d.daysLeft < 0
+                      ? `${Math.abs(d.daysLeft)}d overdue`
+                      : d.daysLeft === 0
+                      ? 'Today'
+                      : `In ${d.daysLeft}d (${d.date})`}
+                  </span>
+                </Link>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-emerald-600" />
+              <h2 className="font-bold text-gray-900">Client Portal &amp; Lead Pulse</h2>
             </div>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
-              <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '2px' }}>Standard Tools</h2>
-              <div style={{ height: '1px', flex: 1, background: 'linear-gradient(90deg, #e5e7eb 0%, transparent 100%)' }}></div>
+            <Link href="/clickme/crm?view=team" className="text-xs font-bold text-[#9A7D3A] hover:underline">
+              Open CRM →
+            </Link>
+          </div>
+          <div className="p-4 space-y-2 flex-1">
+            {recentActivity.length === 0 ? (
+              <div className="py-10 text-center text-sm text-gray-500">
+                Client check-offs, portal comments, and new website inquiries appear here automatically.
+              </div>
+            ) : (
+              recentActivity.map((act) => (
+                <Link
+                  key={act.id}
+                  href={act.href}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-100 hover:bg-gray-50 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-gray-900 truncate">{act.summary}</div>
+                    <div className="text-[11px] text-gray-400">
+                      {new Date(act.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      act.kind === 'portal'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-blue-50 text-blue-700'
+                    }`}
+                  >
+                    {act.kind === 'portal' ? 'Client Portal' : 'CRM'}
+                  </span>
+                </Link>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Flame className="w-5 h-5 text-rose-600" />
+              <h2 className="font-bold text-gray-900">Silence Radar — Follow-Up Needed</h2>
             </div>
+            <span className="text-[11px] font-semibold text-gray-400">5d Projects · 14d Leads</span>
           </div>
-        )}
-
-        {/* --- CORE TOOLS (Phase 1) --- */}
-        <div style={{ marginBottom: '4rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: '#111827', textTransform: 'uppercase', letterSpacing: '2px' }}>Phase 1: Active Systems</h2>
-            <div style={{ height: '1px', flex: 1, background: 'linear-gradient(90deg, #e5e7eb 0%, transparent 100%)' }}></div>
+          <div className="p-4 space-y-2 flex-1">
+            {silenceAlerts.length === 0 ? (
+              <div className="py-10 text-center text-sm text-gray-500">
+                No silent projects or neglected leads right now — great momentum!
+              </div>
+            ) : (
+              silenceAlerts.map((al) => (
+                <div
+                  key={al.id}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-100 bg-rose-50/30"
+                >
+                  <Link href={al.href} className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-gray-900 truncate">{al.name}</div>
+                    <div className="text-xs text-gray-500 truncate">{al.sub}</div>
+                  </Link>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+                      {al.daysSilent}d quiet
+                    </span>
+                    {al.projectId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          window.dispatchEvent(
+                            new CustomEvent('clickme:open-quick-add', {
+                              detail: { tab: 'call', projectId: al.projectId },
+                            })
+                          )
+                        }
+                        className="p-1.5 rounded-lg bg-white border border-gray-200 hover:border-[#D4AF37] text-gray-700 cursor-pointer"
+                        title="Log Call / Showing Note"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
-            
-            <Link href="/clickme/content" style={{ textDecoration: 'none' }}>
-              <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '2rem', transition: 'all 0.3s ease', cursor: 'pointer', height: '100%', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05)' }} onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-5px)'; e.currentTarget.style.borderColor = '#4fd1c5'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.borderColor = '#e5e7eb'; }}>
-                <div style={{ width: '50px', height: '50px', borderRadius: '12px', background: '#e6fffa', color: '#319795', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5rem' }}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                </div>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#111827', marginBottom: '0.5rem' }}>AI Content Engine</h3>
-                <p style={{ color: '#4b5563', fontSize: '0.9rem', lineHeight: '1.6', flex: 1 }}>Generate highly localized, compliant social posts trained on your exact voice and historical data.</p>
-                <div style={{ marginTop: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#4fd1c5', fontSize: '0.9rem', fontWeight: 700 }}>
-                  Enter Pipeline <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/clickme/crm?view=my" style={{ textDecoration: 'none' }}>
-              <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '2rem', transition: 'all 0.3s ease', cursor: 'pointer', height: '100%', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05)' }} onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-5px)'; e.currentTarget.style.borderColor = '#4fd1c5'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.borderColor = '#e5e7eb'; }}>
-                <div style={{ width: '50px', height: '50px', borderRadius: '12px', background: '#e6fffa', color: '#319795', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5rem' }}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                </div>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#111827', marginBottom: '0.5rem' }}>Agent CRM</h3>
-                <p style={{ color: '#4b5563', fontSize: '0.9rem', lineHeight: '1.6', flex: 1 }}>Manage your personal leads, update statuses, segment marketing lists, and import CSVs.</p>
-                <div style={{ marginTop: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#4fd1c5', fontSize: '0.9rem', fontWeight: 700 }}>
-                  Open My CRM <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/clickme/crm?view=team" style={{ textDecoration: 'none' }}>
-              <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '2rem', transition: 'all 0.3s ease', cursor: 'pointer', height: '100%', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05)' }} onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-5px)'; e.currentTarget.style.borderColor = '#4fd1c5'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.borderColor = '#e5e7eb'; }}>
-                <div style={{ width: '50px', height: '50px', borderRadius: '12px', background: '#e6fffa', color: '#319795', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5rem' }}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                </div>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#111827', marginBottom: '0.5rem' }}>D&G Shared CRM</h3>
-                <p style={{ color: '#4b5563', fontSize: '0.9rem', lineHeight: '1.6', flex: 1 }}>Access the shared team pond, claim incoming web leads, and collaborate on shared clients.</p>
-                <div style={{ marginTop: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#4fd1c5', fontSize: '0.9rem', fontWeight: 700 }}>
-                  Open D&G CRM <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                </div>
-              </div>
-            </Link>
-
-            <div style={{ background: '#f3f4f6', borderRadius: '16px', border: '1px dashed #d1d5db', padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column', opacity: 0.8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ width: '50px', height: '50px', borderRadius: '12px', background: '#e5e7eb', color: '#9ca3af', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5rem' }}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
-                </div>
-                <span style={{ background: '#e5e7eb', padding: '0.3rem 0.8rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 700, color: '#6b7280' }}>COMING SOON</span>
-              </div>
-              <h3 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#4b5563', marginBottom: '0.5rem' }}>Sitemap Analyzer</h3>
-              <p style={{ color: '#6b7280', fontSize: '0.9rem', lineHeight: '1.6', flex: 1 }}>Scan your domain for Answer Engine Optimization (AEO) gaps and auto-queue missing content.</p>
-            </div>
-          </div>
-        </div>
-
-        {/* --- SYSTEM SETTINGS (Bottom) --- */}
-        <div style={{ marginBottom: '4rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: '#111827', textTransform: 'uppercase', letterSpacing: '2px' }}>System Setup & Analytics</h2>
-            <div style={{ height: '1px', flex: 1, background: 'linear-gradient(90deg, #e5e7eb 0%, transparent 100%)' }}></div>
-          </div>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
-            {/* Reused Cards for Settings/Analytics... */}
-            <Link href="/clickme/analytics" style={{ textDecoration: 'none' }}>
-              <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column', transition: 'all 0.3s ease' }} onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#4fd1c5'; }} onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e5e7eb'; }}>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#111827', marginBottom: '0.5rem' }}>BI Analytics</h3>
-                <p style={{ color: '#4b5563', fontSize: '0.9rem', lineHeight: '1.6', flex: 1 }}>Track your growth, traffic, and lead conversions.</p>
-              </div>
-            </Link>
-            <Link href="/clickme/locations" style={{ textDecoration: 'none' }}>
-              <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column', transition: 'all 0.3s ease' }} onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#4fd1c5'; }} onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e5e7eb'; }}>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#111827', marginBottom: '0.5rem' }}>Locations</h3>
-                <p style={{ color: '#4b5563', fontSize: '0.9rem', lineHeight: '1.6', flex: 1 }}>Manage physical offices and directories.</p>
-              </div>
-            </Link>
-            <Link href="/clickme/social" style={{ textDecoration: 'none' }}>
-              <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column', transition: 'all 0.3s ease' }} onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#4fd1c5'; }} onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e5e7eb'; }}>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#111827', marginBottom: '0.5rem' }}>Social Integrations</h3>
-                <p style={{ color: '#4b5563', fontSize: '0.9rem', lineHeight: '1.6', flex: 1 }}>Connect your social media accounts.</p>
-              </div>
-            </Link>
-          </div>
-        </div>
-
+        </section>
       </div>
     </div>
   );

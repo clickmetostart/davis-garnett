@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next';
 
 export default function robots(): MetadataRoute.Robots {
-  const disallowedPaths = ['/clickme/', '/api/', '/login'];
+  const disallowedPaths = ['/clickme/', '/portal/', '/api/', '/login'];
 
   return {
     rules: [

@@ -185,13 +185,19 @@ export default function ListingsManagerPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex gap-2 mt-6 pt-4 border-t border-gray-100">
-                  <Link href={`/clickme/listings/edit/${listing.id}`} className="flex-1 text-center py-2 text-sm font-semibold text-gray-600 bg-gray-50 hover:bg-gray-100 rounded-md transition-colors flex justify-center items-center gap-2">
-                    <Edit className="w-4 h-4" /> Edit
+                <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t border-gray-100">
+                  <Link href={`/clickme/listings/edit/${listing.id}`} className="flex-1 text-center py-2 px-3 text-xs font-semibold text-gray-600 bg-gray-50 hover:bg-gray-100 rounded-md transition-colors flex justify-center items-center gap-1.5">
+                    <Edit className="w-3.5 h-3.5" /> Edit
+                  </Link>
+                  <Link href={`/clickme/projects?newFromListing=${listing.id}`} className="py-2 px-3 text-xs font-semibold text-[#9A7D3A] bg-[#fdf8eb] hover:bg-[#D4AF37] hover:text-[#111111] rounded-md transition-colors flex justify-center items-center">
+                    + Project
+                  </Link>
+                  <Link href={`/clickme/marketing?fromListing=${listing.id}`} className="py-2 px-3 text-xs font-semibold text-white bg-[#111111] hover:bg-[#D4AF37] hover:text-[#111111] rounded-md transition-colors flex justify-center items-center">
+                    Market
                   </Link>
                   {listing.featured && listing.status === 'Active' && (
-                    <Link href={`/listings/${listing.slug}`} target="_blank" className="flex-1 text-center py-2 text-sm font-semibold text-black bg-gray-100 hover:bg-gray-200 rounded-md transition-colors flex items-center justify-center gap-1">
-                      <Globe className="w-4 h-4" /> View Live
+                    <Link href={`/listings/${listing.slug}`} target="_blank" className="w-full text-center py-2 text-xs font-semibold text-black bg-gray-100 hover:bg-gray-200 rounded-md transition-colors flex items-center justify-center gap-1">
+                      <Globe className="w-3.5 h-3.5" /> View Live
                     </Link>
                   )}
                 </div>

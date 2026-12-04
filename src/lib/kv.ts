@@ -8,6 +8,11 @@ import { Redis } from '@upstash/redis';
 import fs from 'fs/promises';
 import path from 'path';
 import { CRM_SEED_LABELS } from '@/lib/inquiries';
+import {
+  summarizeProject,
+  type ProjectDocument,
+  type ProjectSummary,
+} from '@/types/projects';
 
 let _redis: Redis | null | undefined;
 
@@ -39,6 +44,9 @@ export const KEYS = {
   listings: 'dg:listings',
   threads: 'dg:threads',
   imageReviews: 'dg:image_reviews',
+  projectsIndex: 'dg:projects:index',
+  projectPrefix: 'dg:project:',
+  portalTokenPrefix: 'dg:portal_token:',
 } as const;
 
 async function readSeedJson<T>(filename: string, fallback: T): Promise<T> {
@@ -157,5 +165,166 @@ export async function kv_getImageReviews(): Promise<Record<string, ImageReviewRe
 
 export async function kv_setImageReviews(reviews: Record<string, ImageReviewRecord>): Promise<void> {
   return kvSet(KEYS.imageReviews, 'image_reviews.json', reviews);
+}
+
+/* ── ClickMe Basecamp Client Projects Store ── */
+
+interface LocalProjectsStore {
+  index: ProjectSummary[];
+  projects: Record<string, ProjectDocument>;
+  tokens: Record<string, string>;
+}
+
+const LOCAL_PROJECTS_FILE = 'projects_store.json';
+
+async function readLocalProjectsStore(): Promise<LocalProjectsStore> {
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'data', LOCAL_PROJECTS_FILE);
+    const raw = await fs.readFile(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      index: Array.isArray(parsed?.index) ? parsed.index : [],
+      projects: parsed?.projects && typeof parsed.projects === 'object' ? parsed.projects : {},
+      tokens: parsed?.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {},
+    };
+  } catch {
+    return { index: [], projects: {}, tokens: {} };
+  }
+}
+
+async function writeLocalProjectsStore(store: LocalProjectsStore): Promise<void> {
+  const filePath = path.join(process.cwd(), 'src', 'data', LOCAL_PROJECTS_FILE);
+  await fs.writeFile(filePath, JSON.stringify(store, null, 2));
+}
+
+export async function kv_getProjectsIndex(): Promise<ProjectSummary[]> {
+  const redis = getRedis();
+  if (!redis) {
+    const store = await readLocalProjectsStore();
+    return store.index;
+  }
+  try {
+    const val = await redis.get<ProjectSummary[]>(KEYS.projectsIndex);
+    return Array.isArray(val) ? val : [];
+  } catch (err) {
+    console.error('Redis kv_getProjectsIndex error:', err);
+    return [];
+  }
+}
+
+export async function kv_getProject(id: string): Promise<ProjectDocument | null> {
+  const redis = getRedis();
+  if (!redis) {
+    const store = await readLocalProjectsStore();
+    return store.projects[id] || null;
+  }
+  try {
+    const val = await redis.get<ProjectDocument>(`${KEYS.projectPrefix}${id}`);
+    return val || null;
+  } catch (err) {
+    console.error(`Redis kv_getProject(${id}) error:`, err);
+    return null;
+  }
+}
+
+export async function kv_getAllProjects(): Promise<ProjectDocument[]> {
+  const index = await kv_getProjectsIndex();
+  if (index.length === 0) return [];
+  const results = await Promise.all(index.map((s) => kv_getProject(s.id)));
+  return results.filter((p): p is ProjectDocument => p !== null);
+}
+
+export async function kv_saveProject(project: ProjectDocument): Promise<void> {
+  const summary = summarizeProject(project);
+  const redis = getRedis();
+
+  if (!redis) {
+    const store = await readLocalProjectsStore();
+    store.projects[project.id] = project;
+    store.tokens[project.access.shareToken] = project.id;
+    const idxPos = store.index.findIndex((s) => s.id === project.id);
+    if (idxPos >= 0) store.index[idxPos] = summary;
+    else store.index.unshift(summary);
+    await writeLocalProjectsStore(store);
+    return;
+  }
+
+  await Promise.all([
+    redis.set(`${KEYS.projectPrefix}${project.id}`, project),
+    redis.set(`${KEYS.portalTokenPrefix}${project.access.shareToken}`, { projectId: project.id }),
+  ]);
+
+  const index = await kv_getProjectsIndex();
+  const idxPos = index.findIndex((s) => s.id === project.id);
+  if (idxPos >= 0) index[idxPos] = summary;
+  else index.unshift(summary);
+  await redis.set(KEYS.projectsIndex, index);
+}
+
+export async function kv_rotatePortalToken(
+  projectId: string,
+  oldToken: string,
+  newToken: string
+): Promise<void> {
+  const redis = getRedis();
+  if (!redis) {
+    const store = await readLocalProjectsStore();
+    if (oldToken) delete store.tokens[oldToken];
+    store.tokens[newToken] = projectId;
+    await writeLocalProjectsStore(store);
+    return;
+  }
+
+  if (oldToken) {
+    await redis.del(`${KEYS.portalTokenPrefix}${oldToken}`);
+  }
+  await redis.set(`${KEYS.portalTokenPrefix}${newToken}`, { projectId });
+}
+
+export async function kv_resolvePortalToken(token: string): Promise<ProjectDocument | null> {
+  if (!token) return null;
+  const redis = getRedis();
+  if (!redis) {
+    const store = await readLocalProjectsStore();
+    const projectId = store.tokens[token];
+    return projectId ? store.projects[projectId] || null : null;
+  }
+
+  try {
+    const mapping = await redis.get<{ projectId: string }>(`${KEYS.portalTokenPrefix}${token}`);
+    if (!mapping?.projectId) return null;
+    const doc = await kv_getProject(mapping.projectId);
+    if (!doc || doc.access.shareToken !== token) return null;
+    return doc;
+  } catch (err) {
+    console.error('Redis kv_resolvePortalToken error:', err);
+    return null;
+  }
+}
+
+export async function kv_deleteProject(id: string): Promise<void> {
+  const existing = await kv_getProject(id);
+  const redis = getRedis();
+
+  if (!redis) {
+    const store = await readLocalProjectsStore();
+    if (existing?.access?.shareToken) {
+      delete store.tokens[existing.access.shareToken];
+    }
+    delete store.projects[id];
+    store.index = store.index.filter((s) => s.id !== id);
+    await writeLocalProjectsStore(store);
+    return;
+  }
+
+  if (existing?.access?.shareToken) {
+    await redis.del(`${KEYS.portalTokenPrefix}${existing.access.shareToken}`);
+  }
+  await redis.del(`${KEYS.projectPrefix}${id}`);
+  const index = await kv_getProjectsIndex();
+  await redis.set(
+    KEYS.projectsIndex,
+    index.filter((s) => s.id !== id)
+  );
 }
 
