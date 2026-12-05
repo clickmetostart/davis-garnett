@@ -52,20 +52,37 @@ function ProfileSettingsContent() {
 
   const [generatingAI, setGeneratingAI] = useState(false);
 
-  const handleGenerateBio = () => {
-    if(!user.firstName || !user.lastName) {
-      alert("Please enter at least a First and Last Name to generate a bio.");
+  const handleGenerateBio = async () => {
+    if (!user.firstName || !user.lastName) {
+      alert('Please enter at least a First and Last Name to generate a bio.');
       return;
     }
     setGeneratingAI(true);
-    setTimeout(() => {
-      setUser({
-        ...user,
-        shortBio: `${user.firstName} is a highly experienced ${user.title || 'professional'} at ${user.companyName || 'our company'}, dedicated to delivering exceptional results.`,
-        longBio: `${user.firstName} ${user.lastName} brings years of expertise to their role as ${user.title || 'a key team member'} at ${user.companyName || 'our organization'}. Known for a strategic approach and a passion for excellence, ${user.firstName} consistently drives innovation and success. Outside of work, they are committed to continuous learning and community engagement.`
+    try {
+      const res = await fetch('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'agent_bio',
+          firstName: user.firstName,
+          lastName: user.lastName,
+          title: user.title,
+          companyName: user.companyName,
+        }),
       });
+      const data = await res.json();
+      if (res.ok && data.shortBio && data.longBio) {
+        setUser((prev) => ({
+          ...prev,
+          shortBio: data.shortBio,
+          longBio: data.longBio,
+        }));
+      }
+    } catch (e) {
+      console.error('Failed to generate bio:', e);
+    } finally {
       setGeneratingAI(false);
-    }, 1500);
+    }
   };
 
   const [passwordData, setPasswordData] = useState({

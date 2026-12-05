@@ -138,7 +138,7 @@ function MarketingStudioInner() {
   const [socialPacks, setSocialPacks] = useState<Partial<Record<SocialPlatformKey, SocialPlatformPack>>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Tab 3: Branded Email & Drips State
+  // Branded Email & Drips State
   const [emailMode, setEmailMode] = useState<'quick' | 'segment' | 'drip'>('quick');
   const [senderAgent, setSenderAgent] = useState<'both' | 'mark' | 'rachael'>('both');
   const [emailSubject, setEmailSubject] = useState('');
@@ -152,24 +152,37 @@ function MarketingStudioInner() {
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailStatusMsg, setEmailStatusMsg] = useState('');
 
+  // Gemini AI Status & 1-Click Rewrite
+  const [geminiStatus, setGeminiStatus] = useState<{
+    configured: boolean;
+    model: string;
+    envKeyName: string | null;
+  } | null>(null);
+  const [showGeminiModal, setShowGeminiModal] = useState(false);
+  const [testingGemini, setTestingGemini] = useState(false);
+  const [geminiTestResult, setGeminiTestResult] = useState('');
+  const [polishingBody, setPolishingBody] = useState(false);
+
   // New Drip Campaign State
   const [newDripName, setNewDripName] = useState('');
   const [newDripAudience, setNewDripAudience] = useState('All Leads');
 
   const loadAll = useCallback(async () => {
     try {
-      const [listRes, postRes, dripRes, leadRes, lblRes] = await Promise.all([
+      const [listRes, postRes, dripRes, leadRes, lblRes, aiRes] = await Promise.all([
         fetch('/api/listings').then((r) => r.json()).catch(() => []),
         fetch('/api/marketing/content').then((r) => r.json()).catch(() => ({})),
         fetch('/api/marketing/drips').then((r) => r.json()).catch(() => ({})),
         fetch('/api/leads').then((r) => r.json()).catch(() => ({})),
         fetch('/api/labels').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/ai/assist').then((r) => r.json()).catch(() => null),
       ]);
       setListings(Array.isArray(listRes) ? listRes : []);
       setPosts(Array.isArray(postRes?.posts) ? postRes.posts : []);
       setDrips(Array.isArray(dripRes?.drips) ? dripRes.drips : []);
       setLeads(Array.isArray(leadRes?.leads) ? leadRes.leads : []);
       setLabels(Array.isArray(lblRes?.labels) ? lblRes.labels : []);
+      if (aiRes && typeof aiRes.configured === 'boolean') setGeminiStatus(aiRes);
     } catch (e) {
       console.error(e);
     }
@@ -388,6 +401,55 @@ function MarketingStudioInner() {
     loadAll();
   };
 
+  const testGeminiConnection = async () => {
+    setTestingGemini(true);
+    setGeminiTestResult('');
+    try {
+      const res = await fetch('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'test_connection' }),
+      });
+      const d = await res.json();
+      if (d.ok) {
+        setGeminiTestResult(`Connected! (${d.model}): "${d.reply}"`);
+        setGeminiStatus({ configured: true, model: d.model, envKeyName: 'GEMINI_API_KEY' });
+      } else {
+        setGeminiTestResult(d.error || d.message || 'GEMINI_API_KEY is not set yet.');
+      }
+    } finally {
+      setTestingGemini(false);
+    }
+  };
+
+  const handlePolishBody = async (instruction: string) => {
+    if (!postBody.trim()) return;
+    setPolishingBody(true);
+    try {
+      const res = await fetch('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'polish_text',
+          text: postBody,
+          instruction,
+          context: `Marketing ${contentType}: ${postTitle || 'Real Estate Post'}`,
+        }),
+      });
+      const d = await res.json();
+      if (res.ok && d.text) {
+        setPostBody(d.text);
+        setSaveNotice(
+          d.provider === 'gemini'
+            ? `Updated with Gemini AI (${d.model})!`
+            : 'Updated with Studio template polish (connect Gemini for custom AI rewrites).'
+        );
+      }
+    } finally {
+      setPolishingBody(false);
+    }
+  };
+
   const switchTab = (tab: 'writer' | 'social' | 'email' | 'library') => {
     setActiveTab(tab);
     router.push(`/clickme/marketing?tab=${tab}`);
@@ -398,9 +460,27 @@ function MarketingStudioInner() {
       {/* Studio Header + Clear 4-Tab Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block mb-1">
-            All-In-One Content, Email &amp; Social
-          </span>
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A]">
+              All-In-One Content, Email &amp; Social
+            </span>
+            {geminiStatus && (
+              <button
+                type="button"
+                onClick={() => setShowGeminiModal(true)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border cursor-pointer ${
+                  geminiStatus.configured
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-[#fdf8eb] text-[#9A7D3A] border-[#D4AF37]/60'
+                }`}
+              >
+                <Sparkles className="w-3 h-3" />
+                {geminiStatus.configured
+                  ? `Gemini AI Live (${geminiStatus.model})`
+                  : 'Template Mode · Connect Gemini AI'}
+              </button>
+            )}
+          </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
             Marketing Studio
           </h1>
@@ -600,6 +680,27 @@ function MarketingStudioInner() {
                 placeholder="Hero Photo URL (optional — or click Pick From Assets above)"
                 className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs"
               />
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] font-bold text-gray-500">1-Click AI Rewrite:</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: '✨ Polish & Elevate', instr: 'Polish and elevate for clarity and warmth' },
+                    { label: 'Shorten', instr: 'Make this shorter and punchier' },
+                    { label: 'Make Warmer', instr: 'Make the tone warmer and more conversational' },
+                    { label: 'Tampa Bay Hooks', instr: 'Add local Tampa Bay neighborhood context' },
+                  ].map((btn) => (
+                    <button
+                      key={btn.label}
+                      type="button"
+                      disabled={polishingBody || !postBody.trim()}
+                      onClick={() => handlePolishBody(btn.instr)}
+                      className="px-2.5 py-1 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-[11px] font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      {btn.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <textarea
                 rows={9}
                 value={postBody}
@@ -1236,6 +1337,84 @@ function MarketingStudioInner() {
                   No files in Brand Asset Library root yet.
                 </p>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Gemini AI Setup & Connection Test Modal */}
+      {showGeminiModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowGeminiModal(false)}
+        >
+          <div
+            className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#111111] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+                <h3 className="text-base font-bold">Google Gemini AI Setup</h3>
+              </div>
+              <button type="button" onClick={() => setShowGeminiModal(false)} className="text-white/70 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs text-gray-700 leading-relaxed">
+              <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
+                <strong>Current Status:</strong>{' '}
+                {geminiStatus?.configured ? (
+                  <span className="text-emerald-700 font-bold">
+                    Connected ({geminiStatus.model} via {geminiStatus.envKeyName})
+                  </span>
+                ) : (
+                  <span className="text-amber-700 font-bold">
+                    Using built-in templates until GEMINI_API_KEY is added
+                  </span>
+                )}
+              </div>
+              <ol className="list-decimal list-inside space-y-1.5">
+                <li>
+                  Create a Gemini API key at{' '}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#9A7D3A] font-bold underline"
+                  >
+                    aistudio.google.com/apikey
+                  </a>
+                </li>
+                <li>
+                  Add <code className="px-1.5 py-0.5 bg-gray-100 rounded font-mono">GEMINI_API_KEY=...</code> to your Vercel Project Environment Variables and local <code className="px-1.5 py-0.5 bg-gray-100 rounded font-mono">.env.local</code>.
+                </li>
+                <li>Redeploy (or restart dev server) and click <strong>Test Connection</strong> below.</li>
+              </ol>
+
+              {geminiTestResult && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 font-bold text-emerald-900">
+                  {geminiTestResult}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGeminiModal(false)}
+                  className="px-4 py-2 rounded-xl border border-gray-200 font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={testingGemini}
+                  onClick={testGeminiConnection}
+                  className="px-4 py-2 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] font-bold cursor-pointer"
+                >
+                  {testingGemini ? 'Testing...' : 'Test Connection'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

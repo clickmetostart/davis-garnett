@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAgentSession } from '@/lib/auth';
+import { generateGeminiJson, getGeminiStatus } from '@/lib/gemini';
 import { PORTAL_CONFIG } from '@/lib/portalConfig';
 import type { CmsContentType } from '@/types/cms';
 
@@ -155,41 +156,23 @@ Return ONLY valid JSON with exact keys:
   }
 }`;
 
-    const geminiKey = process.env.GEMINI_API_KEY;
+    const { configured } = getGeminiStatus();
     const openaiKey = process.env.OPENAI_API_KEY;
 
-    if (geminiKey) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
+    if (configured) {
+      const gRes = await generateGeminiJson<Record<string, any>>(promptText);
+      if (gRes.ok && gRes.data) {
+        return NextResponse.json(
           {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: promptText }] }],
-              generationConfig: { responseMimeType: 'application/json' },
-            }),
-          }
+            draft: {
+              ...gRes.data,
+              slug: slugify(gRes.data.title || topic || 'dg-post'),
+            },
+            provider: 'gemini',
+            model: gRes.model,
+          },
+          { status: 200 }
         );
-        if (res.ok) {
-          const gData = await res.json();
-          const rawText = gData?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (rawText) {
-            const parsed = JSON.parse(rawText);
-            return NextResponse.json(
-              {
-                draft: {
-                  ...parsed,
-                  slug: slugify(parsed.title || topic || 'dg-post'),
-                },
-                provider: 'gemini',
-              },
-              { status: 200 }
-            );
-          }
-        }
-      } catch (e) {
-        console.warn('Gemini draft fallback triggered:', e);
       }
     }
 

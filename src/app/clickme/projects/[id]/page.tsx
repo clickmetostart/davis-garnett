@@ -98,6 +98,7 @@ function ProjectWorkspaceContent() {
 
   // Call Log
   const [callNoteDraft, setCallNoteDraft] = useState('');
+  const [polishingMsg, setPolishingMsg] = useState(false);
 
   // Access settings draft
   const [pinDraft, setPinDraft] = useState('');
@@ -1045,7 +1046,37 @@ function ProjectWorkspaceContent() {
                   }}
                   className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
                 >
-                  <h3 className="text-sm font-bold text-gray-900">Post a Message / Update</h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-gray-900">Post a Message / Update</h3>
+                      <button
+                        type="button"
+                        disabled={polishingMsg || !msgBody.trim()}
+                        onClick={async () => {
+                          setPolishingMsg(true);
+                          try {
+                            const res = await fetch('/api/ai/assist', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                action: 'client_update',
+                                notes: msgBody,
+                                clientName: project.clientName,
+                                projectTitle: project.title,
+                                stage: project.stage,
+                              }),
+                            });
+                            const d = await res.json();
+                            if (res.ok && d.text) setMsgBody(d.text);
+                          } finally {
+                            setPolishingMsg(false);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-[11px] font-bold disabled:opacity-40 cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        {polishingMsg ? 'Polishing...' : 'Polish With Gemini AI'}
+                      </button>
+                    </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
                       type="text"
