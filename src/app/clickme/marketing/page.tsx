@@ -19,9 +19,11 @@ import {
   Trash2,
   Plus,
   Image as ImageIcon,
-  FolderOpen,
+  Upload,
+  RefreshCw,
   X,
 } from 'lucide-react';
+import { compressImageForUpload } from '@/lib/clientImage';
 import type {
   CmsContentType,
   CmsPost,
@@ -207,9 +209,13 @@ function MarketingStudioInner() {
   const [savingPost, setSavingPost] = useState(false);
   const [saveNotice, setSaveNotice] = useState('');
 
-  // Asset Picker Modal
-  const [showAssetPicker, setShowAssetPicker] = useState(false);
-  const [brandAssets, setBrandAssets] = useState<any[]>([]);
+  // Hero Photo Studio (AI Image Gen + Upload)
+  const [generatingPhoto, setGeneratingPhoto] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoPrompt, setPhotoPrompt] = useState('');
+  const [showAiPhotoBox, setShowAiPhotoBox] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+  const heroFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   // Tab 2: Social Launchpad State
   const [socialPacks, setSocialPacks] = useState<Partial<Record<SocialPlatformKey, SocialPlatformPack>>>({});
@@ -371,6 +377,78 @@ function MarketingStudioInner() {
       }
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleGenerateAiPhoto = async () => {
+    setGeneratingPhoto(true);
+    setPhotoStatus(null);
+    try {
+      const res = await fetch('/api/marketing/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: postTitle,
+          topic,
+          excerpt: postExcerpt,
+          contentType,
+          customPrompt: photoPrompt,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) {
+        setHeroImage(data.url);
+        setShowAiPhotoBox(false);
+        setPhotoStatus({
+          type: 'ok',
+          msg: 'New AI photo created! Save or publish to add it to Site Photo Review.',
+        });
+      } else {
+        setPhotoStatus({
+          type: 'err',
+          msg: data.error || 'Could not generate AI photo right now.',
+        });
+      }
+    } catch {
+      setPhotoStatus({
+        type: 'err',
+        msg: 'Network error while creating AI photo.',
+      });
+    } finally {
+      setGeneratingPhoto(false);
+    }
+  };
+
+  const handleUploadHeroFile = async (file: File) => {
+    setUploadingPhoto(true);
+    setPhotoStatus(null);
+    try {
+      const compressed = await compressImageForUpload(file);
+      const res = await fetch('/api/media/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(compressed),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) {
+        setHeroImage(data.url);
+        setPhotoStatus({
+          type: 'ok',
+          msg: 'Image uploaded! Save or publish to add it to Site Photo Review.',
+        });
+      } else {
+        setPhotoStatus({
+          type: 'err',
+          msg: data.error || 'Unable to upload image right now.',
+        });
+      }
+    } catch {
+      setPhotoStatus({
+        type: 'err',
+        msg: 'Error processing uploaded image.',
+      });
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
@@ -941,23 +1019,91 @@ function MarketingStudioInner() {
 
             {/* Step B: Edit & Publish */}
             <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-gray-500">
                   Step 2 — Review, Tweak &amp; Publish
                 </span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await fetch('/api/assets');
-                    const data = await res.json();
-                    setBrandAssets(Array.isArray(data) ? data : []);
-                    setShowAssetPicker(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] text-xs font-bold cursor-pointer"
-                >
-                  <FolderOpen className="w-3.5 h-3.5" /> Pick Hero Photo From Assets
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={heroFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) {
+                        void handleUploadHeroFile(file);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={generatingPhoto}
+                    onClick={() => setShowAiPhotoBox((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/60 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {generatingPhoto ? 'Creating AI Photo...' : 'Create New AI Photo'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={() => heroFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-100 border border-gray-300 text-gray-800 hover:bg-[#111111] hover:text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    {uploadingPhoto ? 'Uploading...' : 'Upload Image'}
+                  </button>
+                </div>
               </div>
+
+              {showAiPhotoBox && (
+                <div className="p-3.5 rounded-xl bg-[#fdf8eb] border border-[#D4AF37]/50 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9A7D3A]">
+                      Create Custom D&amp;G Hero Photo with Gemini AI
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAiPhotoBox(false)}
+                      className="text-gray-400 hover:text-gray-700 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={photoPrompt}
+                      onChange={(e) => setPhotoPrompt(e.target.value)}
+                      placeholder="Optional: describe the scene (e.g., bright coastal kitchen in St. Petersburg) — or leave blank to auto-match your post"
+                      className="flex-1 px-3 py-2 rounded-lg border border-[#D4AF37]/40 bg-white text-xs text-gray-900"
+                    />
+                    <button
+                      type="button"
+                      disabled={generatingPhoto}
+                      onClick={handleGenerateAiPhoto}
+                      className="px-4 py-2 rounded-lg bg-[#111111] text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-extrabold whitespace-nowrap inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${generatingPhoto ? 'animate-spin' : ''}`} />
+                      {generatingPhoto ? 'Generating...' : 'Generate Photo Now'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {photoStatus && (
+                <div
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${
+                    photoStatus.type === 'ok'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  {photoStatus.msg}
+                </div>
+              )}
 
               <input
                 type="text"
@@ -973,11 +1119,43 @@ function MarketingStudioInner() {
                 placeholder="Short 1-sentence summary..."
                 className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm"
               />
+
+              {heroImage && (
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-2.5 flex items-center gap-3">
+                  <img
+                    src={heroImage}
+                    alt="Hero photo thumbnail"
+                    className="w-24 h-16 rounded-lg object-cover border border-gray-200 shrink-0 bg-white"
+                  />
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="text-xs font-bold text-gray-800 truncate">
+                      Hero Photo Attached
+                    </div>
+                    <Link
+                      href="/clickme/image-review"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A7D3A] hover:underline"
+                    >
+                      Auto-added to Site Photo Review on save/publish — change or flag anytime →
+                    </Link>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeroImage('');
+                      setPhotoStatus(null);
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-[11px] font-bold text-gray-600 hover:text-red-600 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+
               <input
                 type="text"
                 value={heroImage}
                 onChange={(e) => setHeroImage(e.target.value)}
-                placeholder="Hero Photo URL (optional — or click Pick From Assets above)"
+                placeholder="Hero Photo URL (auto-filled when you create or upload above)"
                 className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs"
               />
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -1636,52 +1814,6 @@ function MarketingStudioInner() {
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Brand Asset Image Picker Modal */}
-      {showAssetPicker && (
-        <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setShowAssetPicker(false)}
-        >
-          <div
-            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 bg-[#111111] text-white flex items-center justify-between">
-              <h3 className="text-base font-bold">Pick Hero Photo From Brand Asset Library</h3>
-              <button type="button" onClick={() => setShowAssetPicker(false)} className="text-white/70 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-5 max-h-[60vh] overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {brandAssets
-                .filter((a) => !a.isDirectory && a.url)
-                .map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => {
-                      setHeroImage(a.url);
-                      setShowAssetPicker(false);
-                    }}
-                    className="p-2 rounded-xl border border-gray-200 hover:border-[#D4AF37] text-left space-y-1.5 cursor-pointer"
-                  >
-                    <div className="h-24 bg-gray-50 rounded-lg flex items-center justify-center overflow-hidden">
-                      <img src={a.url} alt={a.name} className="max-h-full max-w-full object-contain" />
-                    </div>
-                    <div className="text-[11px] font-bold text-gray-800 truncate">{a.name}</div>
-                  </button>
-                ))}
-              {brandAssets.filter((a) => !a.isDirectory && a.url).length === 0 && (
-                <p className="col-span-full text-xs text-gray-500 text-center py-8">
-                  <ImageIcon className="w-6 h-6 text-gray-300 mx-auto mb-2" />
-                  No files in Brand Asset Library root yet.
-                </p>
-              )}
-            </div>
-          </div>
         </div>
       )}
 

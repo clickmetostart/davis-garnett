@@ -174,3 +174,101 @@ export async function generateGeminiJson<T>(
   }
 }
 
+export async function generateGeminiImage(options: {
+  prompt: string;
+  aspectRatio?: '16:9' | '4:3' | '1:1';
+}): Promise<{
+  ok: boolean;
+  base64?: string;
+  mimeType?: string;
+  model?: string;
+  error?: string;
+}> {
+  const { key } = getApiKeyInfo();
+  if (!key) {
+    return { ok: false, error: 'GEMINI_API_KEY is not configured' };
+  }
+
+  const aspectRatio = options.aspectRatio || '16:9';
+  let lastError = 'Image generation failed';
+
+  // 1. Primary: gemini-2.5-flash-image via :generateContent
+  try {
+    const res = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key,
+        },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: options.prompt }] }],
+          generationConfig: { responseModalities: ['IMAGE'] },
+        }),
+        signal: AbortSignal.timeout(45_000),
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      for (const part of parts) {
+        const inline = part?.inlineData || part?.inline_data;
+        if (inline?.data) {
+          return {
+            ok: true,
+            base64: String(inline.data),
+            mimeType: String(inline.mimeType || inline.mime_type || 'image/png'),
+            model: 'gemini-2.5-flash-image',
+          };
+        }
+      }
+      lastError = 'gemini-2.5-flash-image returned no image data';
+    } else {
+      lastError = data?.error?.message || `HTTP ${res.status} from gemini-2.5-flash-image`;
+    }
+  } catch (err: any) {
+    lastError = err?.message || 'Network error calling gemini-2.5-flash-image';
+  }
+
+  // 2 & 3. Fallbacks: Imagen 4 & Imagen 3 via :predict
+  for (const model of ['imagen-4.0-generate-001', 'imagen-3.0-generate-002']) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': key,
+          },
+          body: JSON.stringify({
+            instances: [{ prompt: options.prompt }],
+            parameters: { sampleCount: 1, aspectRatio },
+          }),
+          signal: AbortSignal.timeout(45_000),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const pred = data?.predictions?.[0];
+        if (pred?.bytesBase64Encoded) {
+          return {
+            ok: true,
+            base64: String(pred.bytesBase64Encoded),
+            mimeType: String(pred.mimeType || 'image/png'),
+            model,
+          };
+        }
+        lastError = `${model} returned no prediction bytes`;
+      } else {
+        lastError = data?.error?.message || `HTTP ${res.status} from ${model}`;
+      }
+    } catch (err: any) {
+      lastError = err?.message || `Network error calling ${model}`;
+    }
+  }
+
+  return { ok: false, error: lastError };
+}
+

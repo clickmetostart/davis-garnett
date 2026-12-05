@@ -20,22 +20,27 @@ export async function POST(request: Request) {
     let firstName = 'Click';
     let lastName = 'Me';
     let userEmail = cleanEmail;
+    const localPart = cleanEmail.split('@')[0] || '';
 
     if (
-      cleanEmail === 'msdavis118@gmail.com' ||
-      cleanEmail.includes('davis')
-    ) {
-      userRole = 'System Admin';
-      firstName = 'Mark';
-      lastName = 'Davis';
-      userEmail = cleanEmail;
-    } else if (
       cleanEmail === 'rachaellgarnett@gmail.com' ||
-      cleanEmail.includes('garnett')
+      cleanEmail === 'rachael@davisgarnettsells.com' ||
+      localPart.includes('rachael') ||
+      localPart.includes('garnett')
     ) {
       userRole = 'System Admin';
       firstName = 'Rachael';
       lastName = 'Garnett';
+      userEmail = cleanEmail;
+    } else if (
+      cleanEmail === 'msdavis118@gmail.com' ||
+      cleanEmail === 'mark@davisgarnettsells.com' ||
+      localPart.includes('mark') ||
+      localPart.includes('davis')
+    ) {
+      userRole = 'System Admin';
+      firstName = 'Mark';
+      lastName = 'Davis';
       userEmail = cleanEmail;
     } else if (
       cleanEmail === 'clickme.tostart@gmail.com' ||

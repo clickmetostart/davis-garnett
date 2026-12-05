@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ProposalNav from '@/components/ProposalNav';
 import SiteFooter from '@/components/SiteFooter';
-import { kv_getCmsPosts } from '@/lib/kv';
+import { kv_getCmsPosts, kv_getImageReviews } from '@/lib/kv';
 import { PORTAL_CONFIG } from '@/lib/portalConfig';
 
 export const dynamic = 'force-dynamic';
@@ -12,12 +12,20 @@ export default async function PublicInsightArticlePage(props: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await props.params;
-  const posts = await kv_getCmsPosts();
+  const [posts, imageReviews] = await Promise.all([
+    kv_getCmsPosts(),
+    kv_getImageReviews(),
+  ]);
   const post = posts.find((p) => p.slug === slug && p.status === 'published');
 
   if (!post) {
     notFound();
   }
+
+  const reviewRec = imageReviews[`cms:${post.id}`];
+  const effectiveHeroImage = reviewRec?.usePlaceholder
+    ? '/placeholders/dg-brand-placeholder.webp'
+    : reviewRec?.replacementUrl || post.heroImage;
 
   const sections = post.bodyMarkdown.split(/\n{2,}/).filter(Boolean);
   const mark = PORTAL_CONFIG.advisors.find((a) => a.key === 'mark')!;
@@ -46,10 +54,10 @@ export default async function PublicInsightArticlePage(props: {
           )}
         </div>
 
-        {post.heroImage && (
+        {effectiveHeroImage && (
           <div className="rounded-2xl overflow-hidden border border-[#D4AF37]/30 shadow-md bg-gray-100">
             <img
-              src={post.heroImage}
+              src={effectiveHeroImage}
               alt={post.title}
               className="w-full max-h-[480px] object-cover"
             />

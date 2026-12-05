@@ -57,6 +57,7 @@ export const KEYS = {
   calendarEvents: 'dg:calendar_events',
   cmsContent: 'dg:cms_content',
   drips: 'dg:drips',
+  mediaPrefix: 'dg:media:',
 } as const;
 
 async function readSeedJson<T>(filename: string, fallback: T): Promise<T> {
@@ -370,5 +371,78 @@ export async function kv_getDrips(): Promise<DripCampaign[]> {
 
 export async function kv_setDrips(drips: DripCampaign[]): Promise<void> {
   return kvSet(KEYS.drips, 'drips.json', drips);
+}
+
+/* ── Persistent Media Store (Marketing Studio & Site Photo Review) ── */
+
+export interface StoredMedia {
+  id: string;
+  mimeType: string;
+  base64: string;
+  filename: string;
+  prompt?: string;
+  source: 'ai' | 'upload';
+  createdAt: string;
+}
+
+const LOCAL_MEDIA_FILE = 'media_store.json';
+
+async function readLocalMediaStore(): Promise<Record<string, StoredMedia>> {
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'data', LOCAL_MEDIA_FILE);
+    const raw = await fs.readFile(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, StoredMedia>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeLocalMediaStore(store: Record<string, StoredMedia>): Promise<void> {
+  try {
+    const dataDir = path.join(process.cwd(), 'src', 'data');
+    await fs.mkdir(dataDir, { recursive: true });
+    await fs.writeFile(path.join(dataDir, LOCAL_MEDIA_FILE), JSON.stringify(store, null, 2), 'utf8');
+  } catch (err) {
+    console.warn(`Local media write fallback failed for ${LOCAL_MEDIA_FILE}:`, err);
+  }
+}
+
+export async function kv_saveMedia(media: StoredMedia): Promise<void> {
+  const safeId = media.id.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safeId) {
+    throw new Error('Invalid media id');
+  }
+  const normalized: StoredMedia = { ...media, id: safeId };
+  const redis = getRedis();
+  if (redis) {
+    try {
+      await redis.set(`${KEYS.mediaPrefix}${safeId}`, normalized);
+      return;
+    } catch (err) {
+      console.error(`Redis SET failed for ${KEYS.mediaPrefix}${safeId}:`, err);
+    }
+  }
+  const store = await readLocalMediaStore();
+  store[safeId] = normalized;
+  await writeLocalMediaStore(store);
+}
+
+export async function kv_getMedia(id: string): Promise<StoredMedia | null> {
+  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safeId) return null;
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const val = await redis.get<StoredMedia>(`${KEYS.mediaPrefix}${safeId}`);
+      if (val && typeof val === 'object' && val.base64) {
+        return val;
+      }
+    } catch (err) {
+      console.error(`Redis GET failed for ${KEYS.mediaPrefix}${safeId}:`, err);
+    }
+  }
+  const store = await readLocalMediaStore();
+  return store[safeId] || null;
 }
 

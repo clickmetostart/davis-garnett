@@ -21,12 +21,15 @@ import { LIVE_GUIDED_TOURS } from "@/data/tours";
 import { DEVELOPMENTS } from "@/data/developments";
 import { RESIDENTIAL_PILLAR_HUB, COMMERCIAL_PILLAR_HUB } from "@/data/pillarHubs";
 import type { ImageReviewRecord } from "@/lib/kv";
+import type { CmsPost } from "@/types/cms";
+import { compressImageForUpload } from "@/lib/clientImage";
 
 type ReviewStatus = ImageReviewRecord["status"];
 
 interface ReviewItem {
   id: string;
   section:
+    | "Marketing Post"
     | "Home Page"
     | "About & Team"
     | "Hubs & Portfolio"
@@ -450,6 +453,7 @@ export default function ImageReviewPage() {
   const [sectionFilter, setSectionFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [records, setRecords] = useState<Record<string, ImageReviewRecord>>({});
+  const [cmsPosts, setCmsPosts] = useState<CmsPost[]>([]);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [copiedReport, setCopiedReport] = useState(false);
   const [placeholderAddedToAssets, setPlaceholderAddedToAssets] = useState(false);
@@ -465,6 +469,23 @@ export default function ImageReviewPage() {
     });
 
     return [
+      ...cmsPosts.map((p) => {
+        const img = p.heroImage || PLACEHOLDER_PATH;
+        return {
+          id: `cms:${p.id}`,
+          section: "Marketing Post" as const,
+          slug: p.slug,
+          title: p.title,
+          category: `${p.contentType.replace(/_/g, " ")} · ${
+            p.status === "published" ? "Live" : p.status
+          }`,
+          description: p.excerpt || `Marketing Studio post at /insights/${p.slug}`,
+          image: img,
+          liveHref: `/insights/${p.slug}`,
+          isPlaceholder: img === PLACEHOLDER_PATH,
+          isNewGenerated: img.startsWith("/api/media/"),
+        };
+      }),
       ...LIVE_GUIDED_TOURS.map((t) =>
         mapItem({
           id: `tour:${t.slug}`,
@@ -624,7 +645,7 @@ export default function ImageReviewPage() {
         })
       ),
     ];
-  }, []);
+  }, [cmsPosts]);
 
   useEffect(() => {
     let active = true;
@@ -632,7 +653,13 @@ export default function ImageReviewPage() {
       try {
         const res = await fetch("/api/image-reviews");
         if (res.ok) {
-          const data = (await res.json()) as { reviews?: Record<string, ImageReviewRecord> };
+          const data = (await res.json()) as {
+            reviews?: Record<string, ImageReviewRecord>;
+            cmsPosts?: CmsPost[];
+          };
+          if (active && Array.isArray(data.cmsPosts)) {
+            setCmsPosts(data.cmsPosts);
+          }
           if (active && data.reviews && Object.keys(data.reviews).length > 0) {
             setRecords(data.reviews);
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data.reviews));
@@ -713,20 +740,15 @@ export default function ImageReviewPage() {
   const handleUploadReplacement = async (item: ReviewItem, file: File) => {
     setUploadingId(item.id);
     try {
-      const ext = file.name.includes(".") ? file.name.split(".").pop() : "jpg";
-      const safeName = `${item.slug}-${Date.now()}.${ext}`;
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("path", "image-review");
-      formData.append("customFilename", safeName);
-
-      const res = await fetch("/api/assets", {
+      const compressed = await compressImageForUpload(file);
+      const res = await fetch("/api/media/upload", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(compressed),
       });
-      const data = (await res.json()) as { success?: boolean; url?: string };
+      const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
       if (!res.ok || !data.url) {
-        alert("Unable to upload image replacement right now.");
+        alert(data.error || "Unable to upload image replacement right now.");
         return;
       }
 
@@ -809,6 +831,7 @@ export default function ImageReviewPage() {
   const getEffectiveStatus = (item: ReviewItem): ReviewStatus => {
     const rec = records[item.id];
     if (rec?.status) return rec.status;
+    if (item.section === "Marketing Post") return "unreviewed";
     return item.isPlaceholder ? "unreviewed" : "approved";
   };
 
@@ -1023,6 +1046,7 @@ export default function ImageReviewPage() {
               className="px-3.5 py-2 rounded-lg bg-[#f5f3ef] border border-[#111]/10 text-xs font-bold uppercase tracking-wider text-[#111]"
             >
               <option value="all">All Pages &amp; Sections ({allItems.length})</option>
+              <option value="Marketing Post">Marketing Studio Posts ({cmsPosts.length})</option>
               <option value="Home Page">Home Page ({HOME_PAGE_IMAGES.length})</option>
               <option value="About & Team">About &amp; Team Pages ({ABOUT_PAGE_IMAGES.length})</option>
               <option value="Hubs & Portfolio">Hubs &amp; Portfolio Pages ({HUB_PAGE_IMAGES.length + RESIDENTIAL_PILLAR_HUB.serviceLanes.length + COMMERCIAL_PILLAR_HUB.serviceLanes.length})</option>
@@ -1105,7 +1129,7 @@ export default function ImageReviewPage() {
                         )}
                         {item.isNewGenerated && !rec?.replacementUrl && !rec?.usePlaceholder && (
                           <span className="px-2.5 py-1 rounded-sm bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-widest">
-                            New Seasonal Art
+                            {item.section === "Marketing Post" ? "New Post Photo" : "New Seasonal Art"}
                           </span>
                         )}
                       </div>

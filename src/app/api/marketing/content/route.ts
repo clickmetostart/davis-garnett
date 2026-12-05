@@ -3,9 +3,11 @@ import { getAgentSession } from '@/lib/auth';
 import {
   kv_getCalendarEvents,
   kv_getCmsPosts,
+  kv_getImageReviews,
   kv_getListings,
   kv_setCalendarEvents,
   kv_setCmsPosts,
+  kv_setImageReviews,
   kv_setListings,
 } from '@/lib/kv';
 import { makeId } from '@/types/projects';
@@ -46,6 +48,7 @@ export async function POST(req: Request) {
     const posts = await kv_getCmsPosts();
     const now = new Date().toISOString();
     const existingIdx = body.id ? posts.findIndex((p) => p.id === body.id) : -1;
+    const previousHeroImage = existingIdx >= 0 ? posts[existingIdx].heroImage : undefined;
 
     const status: CmsStatus =
       body.status === 'published' || body.status === 'scheduled' || body.status === 'draft'
@@ -96,6 +99,28 @@ export async function POST(req: Request) {
     }
     await kv_setCmsPosts(posts);
 
+    // Register / sync post photo in Site Photo Review (dg:image_reviews) tied to /insights/[slug]
+    const reviewKey = `cms:${saved.id}`;
+    const reviews = await kv_getImageReviews();
+    const existingReview = reviews[reviewKey];
+    if (!existingReview) {
+      reviews[reviewKey] = {
+        status: 'unreviewed',
+        note: '',
+        updatedAt: now,
+      };
+      await kv_setImageReviews(reviews);
+    } else if (previousHeroImage !== saved.heroImage) {
+      reviews[reviewKey] = {
+        ...existingReview,
+        status: 'unreviewed',
+        replacementUrl: undefined,
+        usePlaceholder: false,
+        updatedAt: now,
+      };
+      await kv_setImageReviews(reviews);
+    }
+
     // Optional: Sync scheduled publish date to Master Calendar
     if (status === 'scheduled' && saved.scheduledFor) {
       const events = await kv_getCalendarEvents();
@@ -145,6 +170,14 @@ export async function DELETE(req: Request) {
   const posts = await kv_getCmsPosts();
   const next = posts.filter((p) => p.id !== id);
   await kv_setCmsPosts(next);
+
+  const reviews = await kv_getImageReviews();
+  const reviewKey = `cms:${id}`;
+  if (reviews[reviewKey]) {
+    delete reviews[reviewKey];
+    await kv_setImageReviews(reviews);
+  }
+
   return NextResponse.json({ posts: next }, { status: 200 });
 }
 
