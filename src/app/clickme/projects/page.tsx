@@ -18,6 +18,7 @@ import {
   X,
   Circle,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import {
   PROJECT_STAGES,
@@ -334,6 +335,13 @@ function ProjectsHubContent() {
     loadAll();
   };
 
+  const deleteGeneralTodo = async (id: string) => {
+    await fetch(`/api/quick-todos?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    loadAll();
+  };
+
   return (
     <div className="p-5 sm:p-8 max-w-[1440px] mx-auto space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -593,6 +601,15 @@ function ProjectsHubContent() {
                     <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-bold uppercase">
                       {qt.assignee}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => deleteGeneralTodo(qt.id)}
+                      title="Delete task"
+                      aria-label={`Delete ${qt.title}`}
+                      className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 ))}
                 {quickTodos.length === 0 && (
