@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { UploadCloud, Copy, Trash2, Image as ImageIcon, FileText, Check, Folder, FolderPlus, ChevronRight, ArrowLeft, Download, FolderInput, X, Sparkles, Search, PenSquare } from 'lucide-react';
+import { UploadCloud, Copy, Trash2, Image as ImageIcon, FileText, Check, Folder, FolderPlus, ChevronRight, ArrowLeft, Download, FolderInput, X, Sparkles, Search, PenSquare, Cloud, ExternalLink, Share2 } from 'lucide-react';
 
 interface Asset {
   id: string;
@@ -25,6 +25,67 @@ export default function AssetsLibrary() {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'folders' | 'images' | 'docs'>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Google Drive Cloud Folders State
+  const [assetSource, setAssetSource] = useState<'brand' | 'drive'>('brand');
+  const [driveAccount, setDriveAccount] = useState<'mark' | 'rachael'>('mark');
+  const [driveItems, setDriveItems] = useState<any[]>([]);
+  const [driveLoading, setDriveLoading] = useState(false);
+  const [driveNeedsReconnect, setDriveNeedsReconnect] = useState(false);
+  const [driveError, setDriveError] = useState('');
+  const [driveBreadcrumbs, setDriveBreadcrumbs] = useState<Array<{ id: string; name: string }>>([]);
+  const [driveRootFolder, setDriveRootFolder] = useState<{ id: string; name: string; webViewLink?: string } | null>(null);
+  const [driveUploading, setDriveUploading] = useState(false);
+  const [driveShareMsg, setDriveShareMsg] = useState('');
+  const driveFileInputRef = useRef<HTMLInputElement>(null);
+
+  const loadDriveFolder = async (folderId?: string, accountOverride?: 'mark' | 'rachael') => {
+    const acc = accountOverride || driveAccount;
+    setDriveLoading(true);
+    setDriveError('');
+    setDriveNeedsReconnect(false);
+    try {
+      const qs = new URLSearchParams({ account: acc });
+      if (folderId) qs.set('folderId', folderId);
+      const res = await fetch(`/api/google/drive?${qs.toString()}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setDriveNeedsReconnect(Boolean(data.needsReconnect));
+        setDriveError(data.error || 'Unable to load Google Drive.');
+        setDriveItems([]);
+      } else {
+        setDriveRootFolder(data.rootFolder || null);
+        if (!folderId && data.rootFolder) {
+          setDriveBreadcrumbs([{ id: data.rootFolder.id, name: data.rootFolder.name }]);
+        }
+        setDriveItems(Array.isArray(data.items) ? data.items : []);
+      }
+    } catch {
+      setDriveError('Network error loading Google Drive.');
+    } finally {
+      setDriveLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('source=drive')) {
+      setAssetSource('drive');
+    }
+    fetch('/api/auth/google/status')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.activeAdvisorKey === 'mark' || d.activeAdvisorKey === 'rachael') {
+          setDriveAccount(d.activeAdvisorKey);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (assetSource === 'drive') {
+      void loadDriveFolder(undefined, driveAccount);
+    }
+  }, [assetSource, driveAccount]);
 
   const fetchAssets = async () => {
     setIsLoading(true);
@@ -232,6 +293,279 @@ export default function AssetsLibrary() {
         </div>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-gray-200">
+        <div className="inline-flex bg-gray-100 p-1 rounded-xl">
+          <button
+            type="button"
+            onClick={() => setAssetSource('brand')}
+            className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
+              assetSource === 'brand' ? 'bg-[#111111] text-[#D4AF37]' : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Website Brand Assets
+          </button>
+          <button
+            type="button"
+            onClick={() => setAssetSource('drive')}
+            className={`px-4 py-2 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              assetSource === 'drive' ? 'bg-[#111111] text-[#D4AF37]' : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <Cloud className="w-3.5 h-3.5" /> Google Drive Cloud Folders
+          </button>
+        </div>
+
+        {assetSource === 'drive' && (
+          <div className="flex items-center gap-2">
+            {(['mark', 'rachael'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => {
+                  setDriveBreadcrumbs([]);
+                  setDriveAccount(k);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                  driveAccount === k
+                    ? 'bg-[#111111] text-white border-[#111111]'
+                    : 'bg-white text-gray-600 border-gray-200'
+                }`}
+              >
+                {k === 'mark' ? 'Mark Drive' : 'Rachael Drive'}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {assetSource === 'drive' ? (
+        <div className="space-y-6">
+          <div className="flex flex-wrap justify-between items-end gap-4">
+            <div>
+              <h1 className="text-3xl font-bold mb-1">Google Drive Cloud Folders</h1>
+              <p className="text-gray-500 text-sm">
+                Synced directly to <strong>Davis &amp; Garnett Portal Assets</strong> in Google Drive and shared across Mark &amp; Rachael.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {driveRootFolder?.webViewLink && (
+                <a
+                  href={driveRootFolder.webViewLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-4 py-2.5 rounded-lg border border-gray-300 bg-white hover:border-[#D4AF37] text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  Open in Google Drive <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              {!driveNeedsReconnect && (
+                <>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/google/drive', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'shareWithPartner',
+                          account: driveAccount,
+                          folderId: driveRootFolder?.id,
+                        }),
+                      });
+                      const d = await res.json();
+                      if (res.ok) setDriveShareMsg(`Shared root folder with ${d.sharedWith}!`);
+                    }}
+                    className="px-4 py-2.5 rounded-lg border border-[#D4AF37] bg-[#fdf8eb] text-[#9A7D3A] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> Share With Partner
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const name = prompt('New Google Drive folder name:');
+                      if (!name?.trim()) return;
+                      const parentId = driveBreadcrumbs[driveBreadcrumbs.length - 1]?.id;
+                      const res = await fetch('/api/google/drive', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'createFolder',
+                          account: driveAccount,
+                          parentId,
+                          folderName: name.trim(),
+                        }),
+                      });
+                      if (res.ok) void loadDriveFolder(parentId);
+                    }}
+                    className="px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderPlus className="w-3.5 h-3.5" /> New Folder
+                  </button>
+                  <input
+                    ref={driveFileInputRef}
+                    type="file"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setDriveUploading(true);
+                      try {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        fd.append('account', driveAccount);
+                        const currentId = driveBreadcrumbs[driveBreadcrumbs.length - 1]?.id || '';
+                        if (currentId) fd.append('parentId', currentId);
+                        const res = await fetch('/api/google/drive', { method: 'POST', body: fd });
+                        if (res.ok) {
+                          void loadDriveFolder(currentId || undefined);
+                        } else {
+                          const err = await res.json().catch(() => ({}));
+                          alert(err.error || 'Drive upload failed');
+                        }
+                      } finally {
+                        setDriveUploading(false);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={driveUploading}
+                    onClick={() => driveFileInputRef.current?.click()}
+                    className="px-4 py-2.5 rounded-lg bg-[#111111] text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    {driveUploading ? 'Uploading to Drive...' : 'Upload to Drive'}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {driveShareMsg && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+              {driveShareMsg}
+            </div>
+          )}
+
+          {driveNeedsReconnect || driveError ? (
+            <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center max-w-xl mx-auto space-y-4">
+              <Cloud className="w-12 h-12 text-[#D4AF37] mx-auto" />
+              <h2 className="text-xl font-bold text-gray-900">
+                {driveNeedsReconnect ? 'Connect Google Drive Cloud Folders' : 'Unable to Load Google Drive'}
+              </h2>
+              <p className="text-sm text-gray-600">{driveError}</p>
+              <a
+                href={`/api/auth/google?account=${driveAccount}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#111111] text-[#D4AF37] font-extrabold text-xs"
+              >
+                Connect Google Drive ({driveAccount === 'mark' ? 'mark@' : 'rachael@'}davisgarnettsells.com) →
+              </a>
+            </div>
+          ) : (
+            <>
+              {/* Breadcrumbs */}
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-gray-600 bg-white px-4 py-2.5 rounded-xl border border-gray-200">
+                {driveBreadcrumbs.map((bc, idx) => (
+                  <React.Fragment key={bc.id}>
+                    {idx > 0 && <ChevronRight className="w-3.5 h-3.5 text-gray-400" />}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDriveBreadcrumbs((prev) => prev.slice(0, idx + 1));
+                        void loadDriveFolder(bc.id);
+                      }}
+                      className={`hover:text-black cursor-pointer ${
+                        idx === driveBreadcrumbs.length - 1 ? 'text-black underline' : ''
+                      }`}
+                    >
+                      {bc.name}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+
+              {driveLoading ? (
+                <div className="p-12 text-center text-sm text-gray-500">Loading Google Drive files...</div>
+              ) : driveItems.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center text-sm text-gray-500">
+                  This Google Drive folder is empty — click <strong>Upload to Drive</strong> or <strong>New Folder</strong> above.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {driveItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col justify-between gap-3 hover:border-[#D4AF37] transition-colors"
+                    >
+                      <div
+                        onClick={() => {
+                          if (item.isDirectory) {
+                            setDriveBreadcrumbs((prev) => [...prev, { id: item.id, name: item.name }]);
+                            void loadDriveFolder(item.id);
+                          }
+                        }}
+                        className={item.isDirectory ? 'cursor-pointer' : ''}
+                      >
+                        <div className="h-28 rounded-lg bg-gray-50 flex items-center justify-center overflow-hidden mb-3">
+                          {item.isDirectory ? (
+                            <Folder className="w-10 h-10 text-[#D4AF37]" />
+                          ) : item.thumbnailLink ? (
+                            <img src={item.thumbnailLink} alt={item.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <FileText className="w-9 h-9 text-gray-400" />
+                          )}
+                        </div>
+                        <div className="font-bold text-sm text-gray-900 truncate" title={item.name}>
+                          {item.name}
+                        </div>
+                        <div className="text-[11px] text-gray-400 mt-0.5">
+                          {item.isDirectory ? 'Google Drive Folder' : formatSize(item.size)}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
+                        {item.webViewLink ? (
+                          <a
+                            href={item.webViewLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-blue-600 hover:underline inline-flex items-center gap-1"
+                          >
+                            Open <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : (
+                          <span />
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!confirm(`Move "${item.name}" to Google Drive Trash?`)) return;
+                            const res = await fetch(
+                              `/api/google/drive?fileId=${encodeURIComponent(item.id)}&account=${driveAccount}`,
+                              { method: 'DELETE' }
+                            );
+                            if (res.ok) {
+                              const currentId = driveBreadcrumbs[driveBreadcrumbs.length - 1]?.id;
+                              void loadDriveFolder(currentId);
+                            }
+                          }}
+                          className="text-gray-400 hover:text-red-600 cursor-pointer"
+                          title="Move to Drive Trash"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+      <>
       <div className="flex flex-wrap justify-between items-end gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-bold mb-2">Brand Assets</h1>
@@ -445,6 +779,8 @@ export default function AssetsLibrary() {
             </div>
           ))}
         </div>
+      )}
+      </>
       )}
     </div>
   );

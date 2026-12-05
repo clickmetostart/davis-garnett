@@ -12,6 +12,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  RefreshCw,
+  MapPin,
+  Video,
+  UserPlus,
+  ExternalLink,
   X,
 } from 'lucide-react';
 import type { ProjectDocument } from '@/types/projects';
@@ -23,7 +28,7 @@ interface UnifiedCalItem {
   time?: string;
   title: string;
   category: string;
-  kind: 'milestone' | 'todo' | 'event' | 'marketing';
+  kind: 'milestone' | 'todo' | 'event' | 'marketing' | 'google';
   projectId?: string;
   projectTitle?: string;
   clientName?: string;
@@ -32,6 +37,12 @@ interface UnifiedCalItem {
   completed: boolean;
   visibleToClient: boolean;
   href: string;
+  location?: string;
+  googleEventId?: string;
+  googleCalendarAccount?: 'mark' | 'rachael';
+  googleHtmlLink?: string;
+  meetLink?: string;
+  attendees?: string[];
 }
 
 const MONTH_NAMES = [
@@ -54,10 +65,21 @@ const WEEK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default function MasterSchedulePage() {
   const [projects, setProjects] = useState<ProjectDocument[]>([]);
   const [calEvents, setCalEvents] = useState<CalendarEventItem[]>([]);
+  const [googleEvents, setGoogleEvents] = useState<any[]>([]);
   const [cmsPosts, setCmsPosts] = useState<CmsPost[]>([]);
   const [viewMode, setViewMode] = useState<'month' | 'week' | 'agenda'>('month');
-  const [filter, setFilter] = useState<'all' | 'mark' | 'rachael' | 'client' | 'portal' | 'milestones'>('all');
+  const [filter, setFilter] = useState<'all' | 'mark' | 'rachael' | 'google' | 'client' | 'portal' | 'milestones'>('all');
   const [loading, setLoading] = useState(true);
+  const [activeAccount, setActiveAccount] = useState<'mark' | 'rachael'>('mark');
+  const [gcalStatus, setGcalStatus] = useState<{
+    mark: { connected: boolean; calendar: boolean; email: string };
+    rachael: { connected: boolean; calendar: boolean; email: string };
+  }>({
+    mark: { connected: false, calendar: false, email: 'mark@davisgarnettsells.com' },
+    rachael: { connected: false, calendar: false, email: 'rachael@davisgarnettsells.com' },
+  });
+  const [syncingGoogle, setSyncingGoogle] = useState(false);
+  const [invitingEventId, setInvitingEventId] = useState<string | null>(null);
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const [cursorDate, setCursorDate] = useState(() => new Date());
@@ -70,23 +92,57 @@ export default function MasterSchedulePage() {
   const [evTime, setEvTime] = useState('10:00 AM');
   const [evCat, setEvCat] = useState<CalendarEventCategory>('Showing');
   const [evAssignee, setEvAssignee] = useState<'both' | 'mark' | 'rachael'>('both');
+  const [evLocation, setEvLocation] = useState('');
+  const [evGuestEmails, setEvGuestEmails] = useState('');
+  const [evInviteCoAdvisor, setEvInviteCoAdvisor] = useState(true);
+  const [evIncludeMeet, setEvIncludeMeet] = useState(false);
+  const [evSyncToGoogle, setEvSyncToGoogle] = useState(true);
   const [evNotes, setEvNotes] = useState('');
   const [savingEv, setSavingEv] = useState(false);
 
   const loadSchedule = useCallback(async () => {
+    setSyncingGoogle(true);
     try {
-      const [projRes, calRes, cmsRes] = await Promise.all([
+      const minDate = new Date(cursorDate);
+      minDate.setDate(minDate.getDate() - 45);
+      const maxDate = new Date(cursorDate);
+      maxDate.setDate(maxDate.getDate() + 60);
+
+      const [projRes, calRes, cmsRes, gStatusRes, gCalRes] = await Promise.all([
         fetch('/api/projects?full=1').then((r) => r.json()).catch(() => ({})),
         fetch('/api/calendar').then((r) => r.json()).catch(() => ({})),
         fetch('/api/marketing/content').then((r) => r.json()).catch(() => ({})),
+        fetch('/api/auth/google/status').then((r) => r.json()).catch(() => ({})),
+        fetch(
+          `/api/google/calendar?timeMin=${encodeURIComponent(minDate.toISOString())}&timeMax=${encodeURIComponent(maxDate.toISOString())}`
+        )
+          .then((r) => r.json())
+          .catch(() => ({})),
       ]);
       setProjects((projRes.fullProjects || []).filter((p: ProjectDocument) => p.status === 'active'));
       setCalEvents(Array.isArray(calRes.events) ? calRes.events : []);
       setCmsPosts(Array.isArray(cmsRes.posts) ? cmsRes.posts : []);
+      setGoogleEvents(Array.isArray(gCalRes.events) ? gCalRes.events : []);
+      if (gStatusRes.activeAdvisorKey) setActiveAccount(gStatusRes.activeAdvisorKey);
+      if (gStatusRes.connections) {
+        setGcalStatus({
+          mark: {
+            connected: Boolean(gStatusRes.connections.mark?.connected),
+            calendar: Boolean(gStatusRes.connections.mark?.capabilities?.calendar),
+            email: gStatusRes.connections.mark?.email || 'mark@davisgarnettsells.com',
+          },
+          rachael: {
+            connected: Boolean(gStatusRes.connections.rachael?.connected),
+            calendar: Boolean(gStatusRes.connections.rachael?.capabilities?.calendar),
+            email: gStatusRes.connections.rachael?.email || 'rachael@davisgarnettsells.com',
+          },
+        });
+      }
     } finally {
       setLoading(false);
+      setSyncingGoogle(false);
     }
-  }, []);
+  }, [cursorDate]);
 
   useEffect(() => {
     loadSchedule();
@@ -140,7 +196,9 @@ export default function MasterSchedulePage() {
       }
     }
 
+    const syncedGoogleIds = new Set<string>();
     for (const ev of calEvents) {
+      if (ev.googleEventId) syncedGoogleIds.add(ev.googleEventId);
       out.push({
         id: ev.id,
         date: ev.date,
@@ -152,6 +210,34 @@ export default function MasterSchedulePage() {
         completed: ev.completed,
         visibleToClient: false,
         href: '/clickme/schedule',
+        location: ev.location,
+        googleEventId: ev.googleEventId,
+        googleCalendarAccount: ev.googleCalendarAccount,
+        googleHtmlLink: ev.googleHtmlLink,
+        meetLink: ev.meetLink,
+        attendees: ev.attendees,
+      });
+    }
+
+    for (const gev of googleEvents) {
+      if (gev.googleEventId && syncedGoogleIds.has(gev.googleEventId)) continue;
+      out.push({
+        id: gev.id,
+        date: gev.date,
+        time: gev.time,
+        title: gev.title,
+        category: gev.account === 'rachael' ? 'Rachael Google Cal' : 'Mark Google Cal',
+        kind: 'google',
+        assignee: gev.assignee || gev.account || 'both',
+        completed: false,
+        visibleToClient: false,
+        href: gev.htmlLink || '/clickme/schedule',
+        location: gev.location,
+        googleEventId: gev.googleEventId,
+        googleCalendarAccount: gev.account,
+        googleHtmlLink: gev.htmlLink,
+        meetLink: gev.meetLink,
+        attendees: Array.isArray(gev.attendees) ? gev.attendees.map((a: any) => a.email) : [],
       });
     }
 
@@ -175,13 +261,14 @@ export default function MasterSchedulePage() {
       .filter((ev) => {
         if (filter === 'mark') return ev.assignee === 'mark' || ev.assignee === 'both';
         if (filter === 'rachael') return ev.assignee === 'rachael' || ev.assignee === 'both';
+        if (filter === 'google') return ev.kind === 'google' || Boolean(ev.googleEventId);
         if (filter === 'client') return ev.assignee === 'client';
         if (filter === 'portal') return ev.visibleToClient;
         if (filter === 'milestones') return ev.kind === 'milestone';
         return true;
       })
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [projects, calEvents, cmsPosts, filter]);
+  }, [projects, calEvents, googleEvents, cmsPosts, filter]);
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, UnifiedCalItem[]>();
@@ -238,11 +325,19 @@ export default function MasterSchedulePage() {
           time: evTime.trim() || undefined,
           category: evCat,
           assignee: evAssignee,
+          location: evLocation.trim() || undefined,
+          guestEmails: evGuestEmails.trim() || undefined,
+          inviteCoAdvisor: evInviteCoAdvisor,
+          includeMeetLink: evIncludeMeet,
+          syncToGoogle: evSyncToGoogle,
+          account: activeAccount,
           notes: evNotes.trim() || undefined,
         }),
       });
       if (res.ok) {
         setEvTitle('');
+        setEvLocation('');
+        setEvGuestEmails('');
         setEvNotes('');
         setShowAddModal(false);
         loadSchedule();
@@ -310,11 +405,64 @@ export default function MasterSchedulePage() {
     });
   }, [cursorDate]);
 
+  const handleConnectCalendar = (accountKey: 'mark' | 'rachael') => {
+    const w = 500;
+    const h = 620;
+    const left = window.innerWidth / 2 - w / 2;
+    const top = window.innerHeight / 2 - h / 2;
+    window.open(
+      `/api/auth/google?account=${accountKey}`,
+      'GoogleCalAuth',
+      `width=${w},height=${h},top=${top},left=${left}`
+    );
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      if (e.data === 'AUTH_SUCCESS') {
+        window.removeEventListener('message', onMsg);
+        loadSchedule();
+      }
+    };
+    window.addEventListener('message', onMsg);
+  };
+
+  const handleInvitePartnerToEvent = async (ev: UnifiedCalItem, partnerEmail: string) => {
+    if (!ev.googleEventId || !ev.googleCalendarAccount) return;
+    setInvitingEventId(ev.id);
+    try {
+      const res = await fetch('/api/google/calendar', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          account: ev.googleCalendarAccount,
+          googleEventId: ev.googleEventId,
+          addAttendeeEmail: partnerEmail,
+        }),
+      });
+      if (res.ok) {
+        await loadSchedule();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || 'Could not send invite.');
+      }
+    } finally {
+      setInvitingEventId(null);
+    }
+  };
+
   const pillColor = (ev: UnifiedCalItem) => {
     if (ev.completed) return 'bg-gray-100 text-gray-400 line-through';
-    if (ev.kind === 'milestone') return 'bg-amber-100 text-amber-900 border border-amber-200';
-    if (ev.kind === 'marketing') return 'bg-purple-100 text-purple-900 border border-purple-200';
-    if (ev.kind === 'event') return 'bg-blue-100 text-blue-900 border border-blue-200';
+    if (ev.kind === 'milestone') return 'bg-amber-100 text-amber-900 border border-amber-300';
+    if (ev.kind === 'marketing') return 'bg-teal-100 text-teal-900 border border-teal-300';
+    if (ev.kind === 'google') return 'bg-sky-100 text-sky-900 border border-sky-300';
+    if (ev.kind === 'event') {
+      if (ev.category === 'Showing') return 'bg-emerald-100 text-emerald-900 border border-emerald-300';
+      if (ev.category === 'Open House') return 'bg-amber-100 text-amber-900 border border-amber-300';
+      if (ev.category === 'Inspection') return 'bg-orange-100 text-orange-900 border border-orange-300';
+      if (ev.category === 'Closing') return 'bg-blue-100 text-blue-900 border border-blue-300';
+      if (ev.category === 'Meeting') return 'bg-violet-100 text-violet-900 border border-violet-300';
+      if (ev.category === 'Marketing') return 'bg-teal-100 text-teal-900 border border-teal-300';
+      return 'bg-indigo-100 text-indigo-900 border border-indigo-300';
+    }
     return 'bg-emerald-50 text-emerald-900 border border-emerald-200';
   };
 
@@ -338,6 +486,15 @@ export default function MasterSchedulePage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={syncingGoogle}
+            onClick={() => loadSchedule()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:border-[#D4AF37] text-xs font-bold text-gray-700 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncingGoogle ? 'animate-spin' : ''}`} />
+            Sync Google
+          </button>
+          <button
+            type="button"
             onClick={downloadIcs}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:border-[#D4AF37] text-xs font-bold text-gray-700 cursor-pointer"
           >
@@ -353,6 +510,46 @@ export default function MasterSchedulePage() {
           >
             <Plus className="w-4 h-4" /> Add Event
           </button>
+        </div>
+      </div>
+
+      {/* Google Workspace Calendar Sync Bar & Color Legend */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 mr-1">
+            Google Calendars:
+          </span>
+          {(['mark', 'rachael'] as const).map((k) => {
+            const st = gcalStatus[k];
+            const label = k === 'mark' ? 'Mark' : 'Rachael';
+            return st.calendar ? (
+              <span
+                key={k}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                {label} Calendar Synced
+              </span>
+            ) : (
+              <button
+                key={k}
+                type="button"
+                onClick={() => handleConnectCalendar(k)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#fdf8eb] border border-[#D4AF37]/60 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold cursor-pointer"
+              >
+                {st.connected ? `Enable ${label} Calendar` : `Connect ${label} Google`}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold">
+          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">Showing</span>
+          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">Open House / Key Date</span>
+          <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-900">Inspection</span>
+          <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900">Closing</span>
+          <span className="px-2 py-0.5 rounded bg-violet-100 text-violet-900">Meeting</span>
+          <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900">Google Cal</span>
         </div>
       </div>
 
@@ -426,6 +623,7 @@ export default function MasterSchedulePage() {
             { id: 'all', label: 'All Items' },
             { id: 'mark', label: 'Mark' },
             { id: 'rachael', label: 'Rachael' },
+            { id: 'google', label: 'Google Cal' },
             { id: 'client', label: 'Client Tasks' },
             { id: 'portal', label: 'Client Sees' },
             { id: 'milestones', label: 'Key Dates' },
@@ -533,10 +731,17 @@ export default function MasterSchedulePage() {
               </p>
             ) : (
               <div className="space-y-2">
-                {selectedDayEvents.map((ev) => (
-                  <div key={ev.id} className="p-3 rounded-xl border border-gray-100 bg-[#fbfaf7] space-y-1.5">
+                {selectedDayEvents.map((ev) => {
+                  const partnerKey = ev.googleCalendarAccount === 'mark' ? 'rachael' : 'mark';
+                  const partnerEmail = `${partnerKey}@davisgarnettsells.com`;
+                  const partnerLabel = partnerKey === 'mark' ? 'Invite Mark' : 'Invite Rachael';
+                  const partnerAlreadyInvited = Boolean(
+                    ev.attendees?.some((a) => a.toLowerCase().includes(partnerKey))
+                  );
+                  return (
+                  <div key={ev.id} className="p-3 rounded-xl border border-gray-100 bg-[#fbfaf7] space-y-2">
                     <div className="flex items-start gap-2">
-                      {ev.kind !== 'marketing' && (
+                      {ev.kind !== 'marketing' && ev.kind !== 'google' && (
                         <button
                           type="button"
                           onClick={() => toggleEvent(ev)}
@@ -549,7 +754,7 @@ export default function MasterSchedulePage() {
                           )}
                         </button>
                       )}
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 space-y-1">
                         <div className={`text-xs font-bold ${ev.completed ? 'line-through text-gray-400' : 'text-gray-900'}`}>
                           {ev.title}
                         </div>
@@ -558,15 +763,60 @@ export default function MasterSchedulePage() {
                           {ev.time ? ` · ${ev.time}` : ''}
                           {ev.projectTitle ? ` · ${ev.projectTitle}` : ''}
                         </div>
+                        {ev.location && (
+                          <div className="text-[11px] text-gray-600 flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-[#9A7D3A] shrink-0" />
+                            <span className="truncate">{ev.location}</span>
+                          </div>
+                        )}
+                        {ev.attendees && ev.attendees.length > 0 && (
+                          <div className="text-[10px] text-gray-500 truncate">
+                            Guests: {ev.attendees.join(', ')}
+                          </div>
+                        )}
                       </div>
                     </div>
-                    {ev.projectId && (
-                      <Link href={ev.href} className="inline-block text-[11px] font-bold text-[#9A7D3A] hover:underline">
-                        Open Project →
-                      </Link>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {ev.projectId && (
+                        <Link href={ev.href} className="text-[11px] font-bold text-[#9A7D3A] hover:underline">
+                          Open Project →
+                        </Link>
+                      )}
+                      {ev.meetLink && (
+                        <a
+                          href={ev.meetLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold"
+                        >
+                          <Video className="w-3 h-3" /> Google Meet
+                        </a>
+                      )}
+                      {ev.googleHtmlLink && (
+                        <a
+                          href={ev.googleHtmlLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline"
+                        >
+                          Open in Google <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      {ev.googleEventId && ev.googleCalendarAccount && !partnerAlreadyInvited && (
+                        <button
+                          type="button"
+                          disabled={invitingEventId === ev.id}
+                          onClick={() => handleInvitePartnerToEvent(ev, partnerEmail)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#111111] text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#111111] text-[10px] font-bold cursor-pointer"
+                        >
+                          <UserPlus className="w-3 h-3" />
+                          {invitingEventId === ev.id ? 'Inviting...' : partnerLabel}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -793,11 +1043,55 @@ export default function MasterSchedulePage() {
                   </select>
                 </div>
               </div>
+              <input
+                type="text"
+                value={evLocation}
+                onChange={(e) => setEvLocation(e.target.value)}
+                placeholder="Location / Property address (optional)"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+              <input
+                type="text"
+                value={evGuestEmails}
+                onChange={(e) => setEvGuestEmails(e.target.value)}
+                placeholder="Guest / Client emails to invite (comma-separated)"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+              <div className="space-y-2 bg-gray-50 p-3 rounded-xl border border-gray-200 text-xs">
+                <label className="flex items-center gap-2 font-semibold text-gray-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={evInviteCoAdvisor}
+                    onChange={(e) => setEvInviteCoAdvisor(e.target.checked)}
+                  />
+                  <span>
+                    {activeAccount === 'rachael'
+                      ? 'Invite Mark Davis (mark@davisgarnettsells.com)'
+                      : 'Invite Rachael Garnett (rachael@davisgarnettsells.com)'}
+                  </span>
+                </label>
+                <label className="flex items-center gap-2 font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={evIncludeMeet}
+                    onChange={(e) => setEvIncludeMeet(e.target.checked)}
+                  />
+                  <span>Attach Google Meet video link</span>
+                </label>
+                <label className="flex items-center gap-2 font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={evSyncToGoogle}
+                    onChange={(e) => setEvSyncToGoogle(e.target.checked)}
+                  />
+                  <span>Sync &amp; color-code on Google Calendar</span>
+                </label>
+              </div>
               <textarea
                 rows={2}
                 value={evNotes}
                 onChange={(e) => setEvNotes(e.target.value)}
-                placeholder="Optional notes, gate code, or address..."
+                placeholder="Optional notes or gate code..."
                 className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
               />
               <div className="flex justify-end gap-2">

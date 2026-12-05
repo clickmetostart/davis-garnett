@@ -19,12 +19,13 @@ function CommunicationsContent() {
   const [oauthConfigured, setOauthConfigured] = useState(true);
   const [oauthRedirectUri, setOauthRedirectUri] = useState('');
   const [accountConnections, setAccountConnections] = useState<{
-    mark: { connected: boolean; email: string };
-    rachael: { connected: boolean; email: string };
+    mark: { connected: boolean; email: string; capabilities?: any };
+    rachael: { connected: boolean; email: string; capabilities?: any };
   }>({
     mark: { connected: false, email: 'mark@davisgarnettsells.com' },
     rachael: { connected: false, email: 'rachael@davisgarnettsells.com' },
   });
+  const [syncingLabels, setSyncingLabels] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [connectedEmail, setConnectedEmail] = useState('');
   const [loading, setLoading] = useState(true);
@@ -224,6 +225,28 @@ function CommunicationsContent() {
     setActiveLabelId(labelId);
     fetchEmails(labelId, q);
   }
+
+  const handleSyncCrmLabels = async () => {
+    setSyncingLabels(true);
+    try {
+      const res = await fetch('/api/google/labels-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account: activeAccount, direction: 'sync_all' }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        await fetchLabels(activeAccount);
+        alert(
+          `Synced! Pushed ${data.pushedCount || 0} color labels to Gmail, pulled ${data.pulledCount || 0} to CRM, auto-labeled ${data.labeledThreadsCount || 0} threads.`
+        );
+      } else {
+        alert(data.error || 'Could not sync labels right now.');
+      }
+    } finally {
+      setSyncingLabels(false);
+    }
+  };
 
   const handleConnectGmail = () => {
     const w = 500;
@@ -566,7 +589,28 @@ function CommunicationsContent() {
             })}
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {isConnected &&
+            (!accountConnections[activeAccount]?.capabilities?.calendar ||
+              !accountConnections[activeAccount]?.capabilities?.drive ||
+              !accountConnections[activeAccount]?.capabilities?.contacts) && (
+              <button
+                type="button"
+                onClick={handleConnectGmail}
+                style={{
+                  background: '#fdf8eb',
+                  border: '1px solid #D4AF37',
+                  color: '#9A7D3A',
+                  padding: '0.4rem 0.85rem',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                }}
+              >
+                + Enable Calendar, Drive &amp; Contacts
+              </button>
+            )}
           {isConnected ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#059669', background: '#ecfdf5', padding: '0.4rem 1rem', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '0.5rem', border: '1px solid #a7f3d0' }}>
@@ -615,15 +659,28 @@ function CommunicationsContent() {
               <SidebarButton label="Spam" id="WEB_SPAM" q='subject:"SPAM"' icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>} />
             </div>
 
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '1.5rem 0 0.8rem 0', paddingLeft: '1rem', paddingRight: '0.5rem' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '1px' }}>Labels</span>
+              {isConnected && (
+                <button
+                  type="button"
+                  disabled={syncingLabels}
+                  onClick={handleSyncCrmLabels}
+                  style={{ border: '1px solid #D4AF37', background: '#fdf8eb', color: '#9A7D3A', fontSize: '0.68rem', fontWeight: 700, padding: '0.2rem 0.5rem', borderRadius: '6px', cursor: 'pointer' }}
+                >
+                  {syncingLabels ? 'Syncing...' : 'Sync CRM'}
+                </button>
+              )}
+            </div>
             {customLabels.length > 0 && (
               <>
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '1px', margin: '1.5rem 0 0.8rem 0', paddingLeft: '1rem' }}>Labels</div>
                 {customLabels.map(lbl => (
                   <SidebarButton 
                     key={lbl.id} 
                     label={lbl.name} 
                     id={lbl.id} 
-                    icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>} 
+                    color={lbl.color?.backgroundColor}
+                    icon={<span style={{ width: '10px', height: '10px', borderRadius: '50%', background: lbl.color?.backgroundColor || '#9A7D3A', display: 'inline-block' }} />} 
                   />
                 ))}
               </>

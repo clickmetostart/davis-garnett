@@ -45,6 +45,7 @@ export async function GET(req: Request) {
   const authUrl = oauth2Client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
+    include_granted_scopes: true,
     scope: GOOGLE_WORKSPACE_SCOPES,
     login_hint: advisor?.email,
     state: encodedState,

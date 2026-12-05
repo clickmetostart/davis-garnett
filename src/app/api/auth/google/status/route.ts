@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAgentSession } from '@/lib/auth';
 import {
   getGoogleRedirectUri,
+  getWorkspaceCapabilities,
   isGoogleOAuthConfigured,
   resolveGmailAdvisorKey,
 } from '@/lib/googleWorkspace';
@@ -26,11 +27,13 @@ export async function GET(req: Request) {
           connected: Boolean(connections.mark?.refreshToken),
           email: connections.mark?.email || 'mark@davisgarnettsells.com',
           connectedAt: connections.mark?.connectedAt || null,
+          capabilities: getWorkspaceCapabilities(connections.mark),
         },
         rachael: {
           connected: Boolean(connections.rachael?.refreshToken),
           email: connections.rachael?.email || 'rachael@davisgarnettsells.com',
           connectedAt: connections.rachael?.connectedAt || null,
+          capabilities: getWorkspaceCapabilities(connections.rachael),
         },
       },
     },

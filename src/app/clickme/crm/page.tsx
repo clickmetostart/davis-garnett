@@ -57,6 +57,12 @@ function NetworkCRMContent() {
   const [newLabelName, setNewLabelName] = useState('');
   const [newLabelColor, setNewLabelColor] = useState(COLOR_PRESETS[0]);
 
+  // Google Workspace Sync Modal State
+  const [isGoogleSyncOpen, setIsGoogleSyncOpen] = useState(false);
+  const [googleSyncBusy, setGoogleSyncBusy] = useState(false);
+  const [googleSyncMsg, setGoogleSyncMsg] = useState('');
+  const [googleSyncNeedsReconnect, setGoogleSyncNeedsReconnect] = useState(false);
+
   // Form Routing State
   const [isRoutingMenuOpen, setIsRoutingMenuOpen] = useState(false);
   const [formRouting, setFormRouting] = useState<Record<string, string[]>>({});
@@ -713,6 +719,156 @@ function NetworkCRMContent() {
         </div>
       )}
 
+      {/* GOOGLE WORKSPACE SYNC MODAL */}
+      {isGoogleSyncOpen && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)', padding: '1rem' }} onClick={() => setIsGoogleSyncOpen(false)}>
+          <div style={{ background: '#ffffff', borderRadius: '16px', padding: '1.75rem', width: '100%', maxWidth: '520px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#111827' }}>Google Workspace CRM Sync</h3>
+              <button type="button" onClick={() => setIsGoogleSyncOpen(false)} style={{ background: 'transparent', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: '#6b7280' }}>✕</button>
+            </div>
+            <p style={{ margin: '0 0 1.25rem 0', fontSize: '0.85rem', color: '#4b5563', lineHeight: 1.5 }}>
+              Keep your color-coded CRM labels, Gmail threads, and iPhone/Android Google Contacts synced automatically.
+            </p>
+
+            {googleSyncMsg && (
+              <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '10px', background: googleSyncNeedsReconnect ? '#fffbeb' : '#ecfdf5', border: `1px solid ${googleSyncNeedsReconnect ? '#fde68a' : '#a7f3d0'}`, color: googleSyncNeedsReconnect ? '#92400e' : '#065f46', fontSize: '0.82rem', fontWeight: 600 }}>
+                <div>{googleSyncMsg}</div>
+                {googleSyncNeedsReconnect && (
+                  <a href="/api/auth/google" target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: '0.5rem', color: '#9A7D3A', fontWeight: 800, textDecoration: 'underline' }}>
+                    Connect / Upgrade Google Workspace →
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gap: '0.75rem' }}>
+              <button
+                type="button"
+                disabled={googleSyncBusy}
+                onClick={async () => {
+                  setGoogleSyncBusy(true);
+                  setGoogleSyncMsg('');
+                  setGoogleSyncNeedsReconnect(false);
+                  try {
+                    const res = await fetch('/api/google/labels-sync', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ account: 'both', direction: 'sync_all' }),
+                    });
+                    const d = await res.json();
+                    if (!res.ok) {
+                      setGoogleSyncNeedsReconnect(Boolean(d.needsReconnect));
+                      setGoogleSyncMsg(d.error || 'Could not sync labels.');
+                    } else {
+                      fetchLabels();
+                      setGoogleSyncMsg(`Synced! Pushed ${d.pushedCount || 0} color labels to Gmail, pulled ${d.pulledCount || 0} to CRM, auto-labeled ${d.labeledThreadsCount || 0} email threads.`);
+                    }
+                  } finally {
+                    setGoogleSyncBusy(false);
+                  }
+                }}
+                style={{ textAlign: 'left', padding: '0.9rem 1rem', borderRadius: '10px', border: '1px solid #D4AF37', background: '#fdf8eb', cursor: 'pointer' }}
+              >
+                <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#111827' }}>1. Sync Color Labels ↔ Gmail</div>
+                <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '2px' }}>Creates matching color-coded D&amp;G CRM labels in Gmail &amp; pulls new Gmail labels here</div>
+              </button>
+
+              <button
+                type="button"
+                disabled={googleSyncBusy}
+                onClick={async () => {
+                  setGoogleSyncBusy(true);
+                  setGoogleSyncMsg('');
+                  setGoogleSyncNeedsReconnect(false);
+                  try {
+                    const res = await fetch('/api/google/labels-sync', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ account: 'both', direction: 'auto_label_leads' }),
+                    });
+                    const d = await res.json();
+                    if (!res.ok) {
+                      setGoogleSyncNeedsReconnect(Boolean(d.needsReconnect));
+                      setGoogleSyncMsg(d.error || 'Could not auto-label threads.');
+                    } else {
+                      setGoogleSyncMsg(`Tagged ${d.labeledThreadsCount || 0} recent Gmail threads with matching CRM lead labels.`);
+                    }
+                  } finally {
+                    setGoogleSyncBusy(false);
+                  }
+                }}
+                style={{ textAlign: 'left', padding: '0.9rem 1rem', borderRadius: '10px', border: '1px solid #e5e7eb', background: '#f9fafb', cursor: 'pointer' }}
+              >
+                <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#111827' }}>2. Auto-Label Lead Emails in Gmail</div>
+                <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '2px' }}>Automatically tags incoming/outgoing emails from CRM leads in Mark &amp; Rachael&apos;s inbox</div>
+              </button>
+
+              <button
+                type="button"
+                disabled={googleSyncBusy}
+                onClick={async () => {
+                  setGoogleSyncBusy(true);
+                  setGoogleSyncMsg('');
+                  setGoogleSyncNeedsReconnect(false);
+                  try {
+                    const res = await fetch('/api/google/contacts', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'push_leads' }),
+                    });
+                    const d = await res.json();
+                    if (!res.ok) {
+                      setGoogleSyncNeedsReconnect(Boolean(d.needsReconnect));
+                      setGoogleSyncMsg(d.error || 'Could not push leads to Google Contacts.');
+                    } else {
+                      setGoogleSyncMsg(`Added ${d.createdCount || 0} CRM leads to Google Contacts (${d.skippedCount || 0} already synced).`);
+                    }
+                  } finally {
+                    setGoogleSyncBusy(false);
+                  }
+                }}
+                style={{ textAlign: 'left', padding: '0.9rem 1rem', borderRadius: '10px', border: '1px solid #e5e7eb', background: '#f9fafb', cursor: 'pointer' }}
+              >
+                <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#111827' }}>3. Push CRM Leads → Google Contacts (Phone Caller ID)</div>
+                <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '2px' }}>Adds new leads to &quot;Davis &amp; Garnett CRM&quot; in Google Contacts so names show up on your phone</div>
+              </button>
+
+              <button
+                type="button"
+                disabled={googleSyncBusy}
+                onClick={async () => {
+                  setGoogleSyncBusy(true);
+                  setGoogleSyncMsg('');
+                  setGoogleSyncNeedsReconnect(false);
+                  try {
+                    const res = await fetch('/api/google/contacts', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'pull_contacts' }),
+                    });
+                    const d = await res.json();
+                    if (!res.ok) {
+                      setGoogleSyncNeedsReconnect(Boolean(d.needsReconnect));
+                      setGoogleSyncMsg(d.error || 'Could not import Google Contacts.');
+                    } else {
+                      fetchLeads();
+                      setGoogleSyncMsg(`Imported ${d.importedCount || 0} new Google Contacts into ClickMe CRM (${d.skippedCount || 0} already in CRM).`);
+                    }
+                  } finally {
+                    setGoogleSyncBusy(false);
+                  }
+                }}
+                style={{ textAlign: 'left', padding: '0.9rem 1rem', borderRadius: '10px', border: '1px solid #e5e7eb', background: '#f9fafb', cursor: 'pointer' }}
+              >
+                <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#111827' }}>4. Import Google Contacts → ClickMe CRM</div>
+                <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '2px' }}>Pulls contacts from your Google Workspace address book without creating duplicates</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* LEFT SIDEBAR - LABELS */}
       <div style={{ width: '250px', background: '#ffffff', borderRight: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', paddingTop: '2rem' }}>
         <div style={{ padding: '0 1.5rem', marginBottom: '2rem' }}>
@@ -773,7 +929,18 @@ function NetworkCRMContent() {
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '1rem' }}>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setGoogleSyncMsg('');
+                setGoogleSyncNeedsReconnect(false);
+                setIsGoogleSyncOpen(true);
+              }}
+              style={{ background: '#fdf8eb', color: '#9A7D3A', border: '1px solid #D4AF37', padding: '0.8rem 1.25rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              Google Sync
+            </button>
             {isSuperOrOwner && (
               <button 
                 onClick={handleExportCsv}

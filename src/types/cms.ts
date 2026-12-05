@@ -25,6 +25,12 @@ export interface CalendarEventItem {
   assignee: 'mark' | 'rachael' | 'both';
   projectId?: string;
   notes?: string;
+  location?: string;
+  googleEventId?: string;
+  googleCalendarAccount?: 'mark' | 'rachael';
+  googleHtmlLink?: string;
+  meetLink?: string;
+  attendees?: string[];
   completed: boolean;
   createdAt: string;
 }
