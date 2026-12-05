@@ -673,9 +673,9 @@ export function buildDemoSampleProject(
     status: 'active',
     stage: 'Active Touring',
     ownerAgent,
-    clientName: 'Alex & Jordan Taylor (Sample)',
-    clientEmail: 'sample-client@example.com',
-    clientPhone: '813-555-0192',
+    clientName: 'Alex Sample',
+    clientEmail: 'alex.sample@example.com',
+    clientPhone: '(813) 555-0100',
     propertyAddress: 'South Tampa / Bayshore Blvd Corridor',
     todoLists: [
       {

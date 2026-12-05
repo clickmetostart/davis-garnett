@@ -1,13 +1,13 @@
 [
   {
     "id": "dummy-test-client-001",
-    "firstName": "[DUMMY TEST]",
-    "lastName": "Alex Sample",
-    "name": "[DUMMY TEST] Alex Sample",
-    "email": "dummy-test-client@example.com",
+    "firstName": "Alex",
+    "lastName": "Sample",
+    "name": "Alex Sample",
+    "email": "alex.sample@example.com",
     "phone": "(813) 555-0100",
     "status": "New",
-    "interest": "Dummy Test Client (Safe to Delete)",
+    "interest": "Tampa Bay Relocation (Sample Lead)",
     "assignedAdvisor": "both",
     "isShared": true,
     "isDummyTest": true,
@@ -16,6 +16,6 @@
     "listingsShown": [],
     "listingsToShow": [],
     "watchlist": [],
-    "notes": "Dummy sample contact kept for testing Call, iPhone SMS, VIP Chat, and Full Profile views. Safe to delete anytime once real leads arrive."
+    "notes": "Sample test contact so you can try Call, iPhone Text, VIP Chat, and Full Profile views. Delete anytime once real leads arrive."
   }
 ]

@@ -865,9 +865,9 @@ function NetworkCRMContent() {
                           >
                             {lead.status || 'New'}
                           </span>
-                          {(lead.isDummyTest || String(lead.name || '').includes('[DUMMY')) && (
+                          {lead.isDummyTest && (
                             <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">
-                              Dummy Test Lead
+                              Sample Test Lead
                             </span>
                           )}
                           {(lead.unreadChatCount || 0) > 0 && (

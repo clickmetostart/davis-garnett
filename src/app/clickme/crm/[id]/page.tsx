@@ -426,6 +426,11 @@ function CrmProfileContent() {
                         >
                           {form.status || 'New'}
                         </span>
+                        {lead.isDummyTest && (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                            Sample Test Lead
+                          </span>
+                        )}
                         {chatThread?.enabled && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#e6fffa] text-[#285e61] border border-[#b2f5ea]">
                             <MessageCircle className="w-3 h-3" /> VIP Chat On
