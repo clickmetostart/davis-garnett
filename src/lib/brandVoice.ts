@@ -270,3 +270,31 @@ ${recentExistingTitles}`;
   };
 }
 
+export async function getExistingContentInventory(): Promise<{
+  guides: string[];
+  articles: string[];
+  events: string[];
+  areas: string[];
+  publishedInsights: string[];
+  totalPages: number;
+}> {
+  const cmsPosts = await kv_getCmsPosts().catch(() => []);
+  const guides = ALL_GUIDES_AND_QUESTIONS.filter((g) => g.status !== 'draft').map((g) => g.title);
+  const articles = ARTICLES.filter((a) => a.status !== 'draft').map((a) => a.title);
+  const events = EVENTS.filter((e) => e.status !== 'draft').map((e) => e.title);
+  const areas = AREAS.filter((a) => a.status !== 'draft').map((a) => a.name);
+  const publishedInsights = cmsPosts.filter((p) => p.status === 'published').map((p) => p.title);
+
+  const totalPages =
+    guides.length +
+    articles.length +
+    events.length +
+    areas.length +
+    publishedInsights.length +
+    DEVELOPMENTS.length +
+    LIVE_TOPIC_HUBS.length +
+    LIVE_GUIDED_TOURS.length;
+
+  return { guides, articles, events, areas, publishedInsights, totalPages };
+}
+
