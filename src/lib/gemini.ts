@@ -41,7 +41,14 @@ async function callGeminiRaw(params: {
   prompt: string;
   systemInstruction?: string;
   responseMimeType?: string;
-}): Promise<{ ok: boolean; text?: string; model?: string; error?: string }> {
+  useGoogleSearch?: boolean;
+}): Promise<{
+  ok: boolean;
+  text?: string;
+  model?: string;
+  error?: string;
+  sources?: Array<{ title: string; url: string }>;
+}> {
   const { key } = getApiKeyInfo();
   if (!key) {
     return { ok: false, error: 'GEMINI_API_KEY is not configured.' };
@@ -51,48 +58,74 @@ async function callGeminiRaw(params: {
   let lastError = 'Gemini request failed.';
 
   for (const model of models) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
-    try {
-      const body: Record<string, any> = {
-        contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
-      };
+    const attemptModes = params.useGoogleSearch ? [true, false] : [false];
+    for (const withSearch of attemptModes) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      try {
+        const body: Record<string, any> = {
+          contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
+        };
 
-      if (params.systemInstruction) {
-        body.systemInstruction = { parts: [{ text: params.systemInstruction }] };
-      }
-
-      if (params.responseMimeType) {
-        body.generationConfig = { responseMimeType: params.responseMimeType };
-      }
-
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-          signal: controller.signal,
+        if (params.systemInstruction) {
+          body.systemInstruction = { parts: [{ text: params.systemInstruction }] };
         }
-      );
 
-      clearTimeout(timer);
+        if (params.responseMimeType) {
+          body.generationConfig = { responseMimeType: params.responseMimeType };
+        }
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        lastError = errJson?.error?.message || `HTTP ${res.status} on ${model}`;
-        continue;
+        if (withSearch) {
+          body.tools = [{ google_search: {} }];
+        }
+
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': key,
+            },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          }
+        );
+
+        clearTimeout(timer);
+
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          lastError = errJson?.error?.message || `HTTP ${res.status} on ${model}`;
+          continue;
+        }
+
+        const data = await res.json();
+        const candidate = data?.candidates?.[0];
+        const parts = candidate?.content?.parts || [];
+        const text = parts
+          .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+          .join('')
+          .trim();
+
+        const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+        const sources: Array<{ title: string; url: string }> = chunks
+          .map((c: any) => c?.web)
+          .filter((w: any) => w?.uri)
+          .map((w: any) => ({
+            title: String(w.title || w.uri),
+            url: String(w.uri),
+          }))
+          .slice(0, 6);
+
+        if (text) {
+          return { ok: true, text, model, sources };
+        }
+        lastError = `Empty response from ${model}`;
+      } catch (err: any) {
+        clearTimeout(timer);
+        lastError = err?.name === 'AbortError' ? `Timed out on ${model}` : err?.message || lastError;
       }
-
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (typeof text === 'string' && text.trim()) {
-        return { ok: true, text: text.trim(), model };
-      }
-      lastError = `Empty response from ${model}`;
-    } catch (err: any) {
-      clearTimeout(timer);
-      lastError = err?.name === 'AbortError' ? `Timed out on ${model}` : err?.message || lastError;
     }
   }
 
@@ -101,9 +134,20 @@ async function callGeminiRaw(params: {
 
 export async function generateGeminiText(
   prompt: string,
-  systemInstruction?: string
-): Promise<{ ok: boolean; text?: string; model?: string; error?: string }> {
-  return callGeminiRaw({ prompt, systemInstruction });
+  systemInstruction?: string,
+  options?: { useGoogleSearch?: boolean }
+): Promise<{
+  ok: boolean;
+  text?: string;
+  model?: string;
+  error?: string;
+  sources?: Array<{ title: string; url: string }>;
+}> {
+  return callGeminiRaw({
+    prompt,
+    systemInstruction,
+    useGoogleSearch: options?.useGoogleSearch,
+  });
 }
 
 export async function generateGeminiJson<T>(

@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getAgentSession } from '@/lib/auth';
+import {
+  buildBrandSystemInstruction,
+  buildLiveSitemapContext,
+  ROLE_HAT_CONFIG,
+  type RoleHatKey,
+} from '@/lib/brandVoice';
 import { generateGeminiJson, generateGeminiText, getGeminiStatus } from '@/lib/gemini';
 import { PORTAL_CONFIG } from '@/lib/portalConfig';
 
@@ -21,6 +27,11 @@ export async function POST(req: Request) {
     const body = await req.json();
     const action = String(body.action || '');
     const status = getGeminiStatus();
+
+    const agentVoice = String(body.agentVoice || session.displayName || 'Mark Davis & Rachael Garnett');
+    const roleHat: RoleHatKey =
+      body.roleHat && body.roleHat in ROLE_HAT_CONFIG ? body.roleHat : 'community_voice';
+    const systemInstruction = buildBrandSystemInstruction(agentVoice, roleHat);
 
     if (action === 'test_connection') {
       if (!status.configured) {
@@ -58,10 +69,17 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Text is required' }, { status: 400 });
       }
 
+      const isMarketing = /marketing/i.test(context);
+      const sitemapCtx = isMarketing ? await buildLiveSitemapContext(text.slice(0, 140)) : null;
+
       if (status.configured) {
         const res = await generateGeminiText(
-          `Instruction: ${instruction}\nContext: ${context}\n\nRewrite this text in warm, plain, trustworthy English (keep ## section headings if present, no fluff or jargon):\n\n${text}`,
-          `You are the writing assistant for ${PORTAL_CONFIG.brandName} in Tampa Bay, FL.`
+          `Instruction: ${instruction}
+Context: ${context}
+${sitemapCtx ? `\nIf natural, preserve or add 1–2 relevant internal links from:\n${sitemapCtx.suggestedLinks.slice(0, 4).map((l) => `- ${l.title}: ${l.url}`).join('\n')}` : ''}
+
+Rewrite this text in the exact Davis & Garnett advisor voice (keep ## section headings if present, zero stiff jargon):\n\n${text}`,
+          systemInstruction
         );
         if (res.ok && res.text) {
           return NextResponse.json(
@@ -71,14 +89,13 @@ export async function POST(req: Request) {
         }
       }
 
-      // Clean fallback when GEMINI_API_KEY is not configured yet
       let fallback = text;
       if (/short/i.test(instruction)) {
         fallback = text.split(/\n{2,}/).slice(0, 2).join('\n\n');
       } else if (/tampa/i.test(instruction)) {
-        fallback = `${text}\n\n## Local Tampa Bay Note\nEvery neighborhood from South Tampa and Bayshore to Carrollwood and Wesley Chapel moves at its own pace — reach out anytime for local numbers.`;
+        fallback = `${text}\n\n## Local Tampa Bay Note\nEvery neighborhood from South Tampa and Bayshore to Carrollwood, Lutz, and Wesley Chapel moves at its own pace — reach out anytime to ${agentVoice} for local numbers.`;
       } else if (/warm/i.test(instruction)) {
-        fallback = `Hi neighbor — wanted to share a quick update:\n\n${text}\n\nAlways here if you have questions!`;
+        fallback = `Hi neighbor — wanted to share a quick update from ${agentVoice} at ${PORTAL_CONFIG.brandName}:\n\n${text}\n\nAlways here if you have questions!`;
       }
       return NextResponse.json({ text: fallback, provider: 'template' }, { status: 200 });
     }
@@ -94,8 +111,8 @@ export async function POST(req: Request) {
 
       if (status.configured) {
         const res = await generateGeminiText(
-          `Turn these rough agent notes into a warm, crystal-clear, 5th-grader-simple client portal update for ${clientName} on "${projectTitle}" (Stage: ${stage || 'Active'}).\nKeep it under 140 words, friendly, reassuring, and action-oriented.\n\nRough notes:\n${notes}`,
-          `You write client updates for Mark Davis & Rachael Garnett at ${PORTAL_CONFIG.brandName}.`
+          `Turn these rough agent notes into a warm, crystal-clear, easy-to-read client portal update for ${clientName} on "${projectTitle}" (Stage: ${stage || 'Active'}).\nKeep it under 140 words, friendly, reassuring, and action-oriented.\n\nRough notes:\n${notes}`,
+          systemInstruction
         );
         if (res.ok && res.text) {
           return NextResponse.json(
@@ -113,7 +130,7 @@ export async function POST(req: Request) {
     if (action === 'agent_bio') {
       const firstName = String(body.firstName || '').trim();
       const lastName = String(body.lastName || '').trim();
-      const title = String(body.title || 'Real Estate Advisor').trim();
+      const title = String(body.title || 'Certified Commercial & Residential Advisor').trim();
       const companyName = String(body.companyName || PORTAL_CONFIG.brandName).trim();
 
       if (!firstName || !lastName) {
@@ -125,8 +142,9 @@ export async function POST(req: Request) {
 
       if (status.configured) {
         const res = await generateGeminiJson<{ shortBio: string; longBio: string }>(
-          `Write a polished real estate advisor bio for ${firstName} ${lastName}, ${title} at ${companyName} in Tampa Bay, FL.
-Return ONLY JSON with keys "shortBio" (1-2 sentences) and "longBio" (2 short paragraphs, warm and trustworthy).`
+          `Write an authentic, warm, approachable real estate advisor bio for ${firstName} ${lastName}, ${title} at ${companyName} (${PORTAL_CONFIG.brokerageName}) in Tampa Bay, FL.
+Return ONLY JSON with keys "shortBio" (1-2 sentences) and "longBio" (2 short paragraphs, calm and trustworthy).`,
+          systemInstruction
         );
         if (res.ok && res.data?.shortBio && res.data?.longBio) {
           return NextResponse.json(
@@ -143,8 +161,8 @@ Return ONLY JSON with keys "shortBio" (1-2 sentences) and "longBio" (2 short par
 
       return NextResponse.json(
         {
-          shortBio: `${firstName} ${lastName} is a dedicated ${title} at ${companyName}, helping Tampa Bay clients navigate residential and commercial moves with clarity and care.`,
-          longBio: `${firstName} ${lastName} serves as ${title} at ${companyName}, bringing local Tampa Bay market knowledge, steady communication, and hands-on guidance to every buyer, seller, and investor.\n\nFocused on making every step easy to understand from first tour through closing day, ${firstName} is committed to delivering results built on trust.`,
+          shortBio: `${firstName} ${lastName} is a ${title} at ${companyName}, helping Tampa Bay buyers, sellers, and business owners move with clarity and confidence.`,
+          longBio: `${firstName} ${lastName} serves as ${title} at ${companyName} (${PORTAL_CONFIG.brokerageName}), bringing local Tampa Bay market knowledge, honest communication, and hands-on guidance to every residential and commercial move.\n\nFocused on making every step clear from first tour through closing day, ${firstName} delivers steady support built on trust.`,
           provider: 'template',
         },
         { status: 200 }
@@ -157,4 +175,3 @@ Return ONLY JSON with keys "shortBio" (1-2 sentences) and "longBio" (2 short par
     return NextResponse.json({ error: 'AI assist failed' }, { status: 500 });
   }
 }
-

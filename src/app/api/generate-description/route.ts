@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAgentSession } from '@/lib/auth';
+import { buildBrandSystemInstruction } from '@/lib/brandVoice';
 import { generateGeminiJson, getGeminiStatus } from '@/lib/gemini';
 import { PORTAL_CONFIG } from '@/lib/portalConfig';
 
@@ -29,11 +30,16 @@ Return ONLY valid JSON with exact keys:
   "investmentSummary": "1-2 sentences on value/investment appeal (can be empty string for residential)"
 }`;
 
+      const systemInstruction = buildBrandSystemInstruction(
+        data.primaryContact || 'Mark Davis & Rachael Garnett',
+        data.category === 'Commercial' ? 'commercial_investor' : 'listing_agent'
+      );
+
       const res = await generateGeminiJson<{
         propertyDescription: string;
         locationDescription: string;
         investmentSummary?: string;
-      }>(prompt);
+      }>(prompt, systemInstruction);
 
       if (res.ok && res.data?.propertyDescription) {
         return NextResponse.json(

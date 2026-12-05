@@ -6,6 +6,9 @@ import { LIVE_GLOSSARY_TERMS } from "@/data/glossary";
 import { LIVE_TOPIC_HUBS } from "@/data/topicHubs";
 import { LIVE_GUIDED_TOURS } from "@/data/tours";
 import { getLiveMarketReports, isMarketReportsEnabled } from "@/data/marketReports";
+import { kv_getCmsPosts } from "@/lib/kv";
+
+export const dynamic = "force-dynamic";
 
 const BASE_URL = "https://www.davisgarnettsells.com";
 const STATIC_LAST_MODIFIED = new Date("2026-12-03T12:15:00-05:00");
@@ -149,9 +152,17 @@ function buildEntries(): SitemapEntry[] {
   ];
 }
 
-export function GET() {
+export async function GET() {
   const entries = buildEntries();
-  const xmlRows = entries
+  const cmsPosts = await kv_getCmsPosts().catch(() => []);
+  const cmsEntries: SitemapEntry[] = cmsPosts
+    .filter((p) => p.status === "published" && p.slug)
+    .map((p) => ({
+      url: `${BASE_URL}/insights/${p.slug}`,
+      lastModified: new Date(p.publishedAt || p.updatedAt),
+    }));
+
+  const xmlRows = [...entries, ...cmsEntries]
     .map(
       (entry) =>
         `  <url>\n    <loc>${escapeXml(entry.url)}</loc>\n    <lastmod>${entry.lastModified.toISOString()}</lastmod>\n  </url>`

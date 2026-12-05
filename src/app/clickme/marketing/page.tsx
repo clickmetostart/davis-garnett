@@ -97,6 +97,65 @@ const SOCIAL_PLATFORMS: Array<{
   },
 ];
 
+const ROLE_HAT_OPTIONS = [
+  { id: 'community_voice', label: 'Community Voice & Local Guide' },
+  { id: 'listing_agent', label: 'Listing Agent (For Sellers)' },
+  { id: 'buyers_agent', label: "Buyer's Agent (For Buyers)" },
+  { id: 'commercial_investor', label: 'Commercial & Land Advisor' },
+  { id: 'open_house_sales', label: 'Open House & Recent Sales' },
+] as const;
+
+const TRENDING_STARTER_PILLS: Array<{
+  id: string;
+  label: string;
+  contentType: CmsContentType;
+  roleHat: string;
+  topic: string;
+}> = [
+  {
+    id: 'rates',
+    label: '📉 Mortgage Rates & Buydowns',
+    contentType: 'article',
+    roleHat: 'buyers_agent',
+    topic: 'Where Tampa Bay Mortgage Rates Stand Right Now & How 2-1 Buydowns Help Buyers',
+  },
+  {
+    id: 'programs',
+    label: '🏠 New Loan & FL Housing Programs',
+    contentType: 'guide',
+    roleHat: 'buyers_agent',
+    topic: 'New Florida Homebuyer Loan & Down-Payment Assistance Programs You Should Know About',
+  },
+  {
+    id: 'open_house',
+    label: '🏡 Weekend Open House',
+    contentType: 'event',
+    roleHat: 'open_house_sales',
+    topic: 'Weekend Open House Invitation & Neighborhood Tour in Tampa Bay',
+  },
+  {
+    id: 'just_sold',
+    label: '🎉 Just Sold / Recent Sales',
+    contentType: 'article',
+    roleHat: 'open_house_sales',
+    topic: 'What Just Sold Around Tampa Bay & What It Means If You Are Thinking of Moving',
+  },
+  {
+    id: 'community',
+    label: '🌴 Community Voice',
+    contentType: 'guide',
+    roleHat: 'community_voice',
+    topic: 'Local Tampa Bay Neighborhood Spotlight: Lifestyle, Schools, Parks & Hidden Gems',
+  },
+  {
+    id: 'commercial',
+    label: '🏢 Commercial & Land Trends',
+    contentType: 'article',
+    roleHat: 'commercial_investor',
+    topic: 'Tampa Bay Commercial, Mixed-Use & Land Opportunities Business Owners Are Watching',
+  },
+];
+
 function MarketingStudioInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -113,6 +172,10 @@ function MarketingStudioInner() {
   const [entryMode, setEntryMode] = useState<'topic' | 'rough_notes' | 'listing'>('topic');
   const [contentType, setContentType] = useState<CmsContentType>('article');
   const [agentVoice, setAgentVoice] = useState('Mark Davis & Rachael Garnett');
+  const [roleHat, setRoleHat] = useState('community_voice');
+  const [includeLiveTrends, setIncludeLiveTrends] = useState(true);
+  const [suggestedLinks, setSuggestedLinks] = useState<Array<{ title: string; url: string; type: string }>>([]);
+  const [researchSources, setResearchSources] = useState<Array<{ title: string; url: string }>>([]);
   const [topic, setTopic] = useState('');
   const [roughNotes, setRoughNotes] = useState('');
   const [selectedListingId, setSelectedListingId] = useState('');
@@ -262,6 +325,8 @@ function MarketingStudioInner() {
           roughNotes,
           listing: listingObj,
           agentVoice,
+          roleHat,
+          includeLiveTrends,
         }),
       });
       const data = await res.json();
@@ -280,7 +345,15 @@ function MarketingStudioInner() {
         if (d.social) {
           setSocialPacks(d.social);
         }
-        setSaveNotice(`AI draft ready (${data.provider === 'template' ? 'Instant Studio Template' : data.provider})! Edit anything below.`);
+        setSuggestedLinks(Array.isArray(data.suggestedLinks) ? data.suggestedLinks : []);
+        setResearchSources(Array.isArray(data.researchSources) ? data.researchSources : []);
+        setSaveNotice(
+          `AI draft ready (${
+            data.provider === 'gemini'
+              ? `Gemini ${data.model || ''}${data.liveResearchUsed ? ' + Live Web Trends' : ''}`
+              : 'D&G Studio Template + Sitemap Links'
+          })! Edit anything below.`
+        );
       }
     } finally {
       setGenerating(false);
@@ -433,6 +506,8 @@ function MarketingStudioInner() {
           action: 'polish_text',
           text: postBody,
           instruction,
+          agentVoice,
+          roleHat,
           context: `Marketing ${contentType}: ${postTitle || 'Real Estate Post'}`,
         }),
       });
@@ -546,7 +621,7 @@ function MarketingStudioInner() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-gray-500 mb-1">
                     Post Type
@@ -577,7 +652,56 @@ function MarketingStudioInner() {
                     <option value="Rachael Garnett">Rachael Garnett</option>
                   </select>
                 </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-gray-500 mb-1">
+                    Role / Perspective
+                  </label>
+                  <select
+                    value={roleHat}
+                    onChange={(e) => setRoleHat(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
+                  >
+                    {ROLE_HAT_OPTIONS.map((rh) => (
+                      <option key={rh.id} value={rh.id}>
+                        {rh.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              {/* 1-Tap Newsworthy Trend Starters */}
+              <div>
+                <div className="text-[11px] font-bold uppercase text-gray-500 mb-1.5">
+                  1-Tap Newsworthy Ideas (Rates, Programs, Open Houses, Sales, Community)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TRENDING_STARTER_PILLS.map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => {
+                        setEntryMode('topic');
+                        setContentType(pill.contentType);
+                        setRoleHat(pill.roleHat);
+                        setTopic(pill.topic);
+                      }}
+                      className="px-2.5 py-1 rounded-full bg-gray-100 hover:bg-[#fdf8eb] border border-gray-200 hover:border-[#D4AF37] text-[11px] font-bold text-gray-700 cursor-pointer transition-colors"
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeLiveTrends}
+                  onChange={(e) => setIncludeLiveTrends(e.target.checked)}
+                />
+                Pull live market news, mortgage rates, housing programs &amp; weave davisgarnettsells.com sitemap links
+              </label>
 
               {entryMode === 'topic' && (
                 <input
@@ -720,6 +844,49 @@ function MarketingStudioInner() {
                     >
                       View Live Page <ExternalLink className="w-3 h-3" />
                     </Link>
+                  )}
+                </div>
+              )}
+
+              {(suggestedLinks.length > 0 || researchSources.length > 0) && (
+                <div className="p-3.5 rounded-xl bg-[#fbfaf7] border border-gray-200 text-xs space-y-2">
+                  {suggestedLinks.length > 0 && (
+                    <div>
+                      <div className="font-bold text-gray-700 mb-1">
+                        Sitemap Links Woven Into Draft (davisgarnettsells.com):
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {suggestedLinks.map((lnk) => (
+                          <a
+                            key={lnk.url}
+                            href={lnk.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-0.5 rounded bg-white border border-gray-200 hover:border-[#D4AF37] text-[11px] font-semibold text-[#9A7D3A]"
+                          >
+                            {lnk.type}: {lnk.title}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {researchSources.length > 0 && (
+                    <div>
+                      <div className="font-bold text-gray-700 mb-1">Live News &amp; Market Sources Referenced:</div>
+                      <div className="flex flex-wrap gap-2">
+                        {researchSources.map((src) => (
+                          <a
+                            key={src.url}
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline text-[11px] text-blue-700"
+                          >
+                            {src.title}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
               )}
