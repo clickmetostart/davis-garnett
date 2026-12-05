@@ -4,6 +4,7 @@ export interface QuickTodoItem {
   assignee: 'mark' | 'rachael' | 'both';
   dueDate?: string; // YYYY-MM-DD
   completed: boolean;
+  googleTaskIds?: Partial<Record<'mark' | 'rachael', { taskListId: string; taskId: string }>>;
   createdAt: string;
 }
 

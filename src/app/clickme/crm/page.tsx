@@ -728,7 +728,7 @@ function NetworkCRMContent() {
               <button type="button" onClick={() => setIsGoogleSyncOpen(false)} style={{ background: 'transparent', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: '#6b7280' }}>✕</button>
             </div>
             <p style={{ margin: '0 0 1.25rem 0', fontSize: '0.85rem', color: '#4b5563', lineHeight: 1.5 }}>
-              Keep your color-coded CRM labels, Gmail threads, and iPhone/Android Google Contacts synced automatically.
+              New CRM leads, website inquiries, and Open House sign-ins automatically sync to Google Contacts once enabled. Use these controls anytime to run a full sync:
             </p>
 
             {googleSyncMsg && (
@@ -743,6 +743,60 @@ function NetworkCRMContent() {
             )}
 
             <div style={{ display: 'grid', gap: '0.75rem' }}>
+              <button
+                type="button"
+                disabled={googleSyncBusy}
+                onClick={async () => {
+                  setGoogleSyncBusy(true);
+                  setGoogleSyncMsg('');
+                  setGoogleSyncNeedsReconnect(false);
+                  try {
+                    const [lblRes, pushRes, pullRes] = await Promise.all([
+                      fetch('/api/google/labels-sync', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ account: 'both', direction: 'sync_all' }),
+                      }),
+                      fetch('/api/google/contacts', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'push_leads' }),
+                      }),
+                      fetch('/api/google/contacts', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'pull_contacts' }),
+                      }),
+                    ]);
+                    const [lData, pushData, pullData] = await Promise.all([
+                      lblRes.json().catch(() => ({})),
+                      pushRes.json().catch(() => ({})),
+                      pullRes.json().catch(() => ({})),
+                    ]);
+                    if (!lblRes.ok || !pushRes.ok || !pullRes.ok) {
+                      setGoogleSyncNeedsReconnect(
+                        Boolean(lData.needsReconnect || pushData.needsReconnect || pullData.needsReconnect)
+                      );
+                      setGoogleSyncMsg(
+                        lData.error || pushData.error || pullData.error || 'Could not run full sync.'
+                      );
+                    } else {
+                      fetchLabels();
+                      fetchLeads();
+                      setGoogleSyncMsg(
+                        `Full Sync Complete! Labels pushed: ${lData.pushedCount || 0}, Threads tagged: ${lData.labeledThreadsCount || 0}, Contacts pushed: ${pushData.createdCount || 0}, Contacts imported: ${pullData.importedCount || 0}.`
+                      );
+                    }
+                  } finally {
+                    setGoogleSyncBusy(false);
+                  }
+                }}
+                style={{ textAlign: 'left', padding: '0.95rem 1rem', borderRadius: '10px', border: 'none', background: '#111827', color: '#D4AF37', cursor: 'pointer' }}
+              >
+                <div style={{ fontWeight: 800, fontSize: '0.92rem' }}>Full 2-Way Sync (Labels + Contacts)</div>
+                <div style={{ fontSize: '0.78rem', color: '#e5e7eb', marginTop: '2px' }}>Runs color label sync, auto-labels lead emails, and syncs Contacts both ways</div>
+              </button>
+
               <button
                 type="button"
                 disabled={googleSyncBusy}

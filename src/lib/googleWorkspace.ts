@@ -12,6 +12,7 @@ export const GOOGLE_WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/gmail.modify',
   'https://www.googleapis.com/auth/gmail.send',
   'https://www.googleapis.com/auth/calendar',
+  'https://www.googleapis.com/auth/tasks',
   'https://www.googleapis.com/auth/drive',
   'https://www.googleapis.com/auth/contacts',
   'https://www.googleapis.com/auth/userinfo.email',
@@ -21,6 +22,7 @@ export const GOOGLE_WORKSPACE_SCOPES = [
 export interface WorkspaceCapabilities {
   gmail: boolean;
   calendar: boolean;
+  tasks: boolean;
   drive: boolean;
   contacts: boolean;
 }
@@ -29,12 +31,13 @@ export function getWorkspaceCapabilities(
   conn: GmailConnectionRecord | null
 ): WorkspaceCapabilities {
   if (!conn?.refreshToken) {
-    return { gmail: false, calendar: false, drive: false, contacts: false };
+    return { gmail: false, calendar: false, tasks: false, drive: false, contacts: false };
   }
   const scopeStr = String(conn.scope || '');
   return {
     gmail: true,
     calendar: scopeStr.includes('calendar'),
+    tasks: scopeStr.includes('tasks'),
     drive: scopeStr.includes('drive'),
     contacts: scopeStr.includes('contacts'),
   };
@@ -257,6 +260,128 @@ export async function getPeopleClientForAdvisor(advisorKey: GmailAdvisorKey): Pr
     connection: auth.connection,
     capabilities: auth.capabilities,
   };
+}
+
+export async function getTasksClientForAdvisor(advisorKey: GmailAdvisorKey): Promise<{
+  tasks: ReturnType<typeof google.tasks>;
+  connection: GmailConnectionRecord;
+  capabilities: WorkspaceCapabilities;
+} | null> {
+  const auth = await getAuthenticatedOAuthForAdvisor(advisorKey);
+  if (!auth) return null;
+  return {
+    tasks: google.tasks({ version: 'v1', auth: auth.oauth2Client }),
+    connection: auth.connection,
+    capabilities: auth.capabilities,
+  };
+}
+
+export async function ensureGoogleTaskList(
+  tasksClient: ReturnType<typeof google.tasks>,
+  title = 'Davis & Garnett Portal'
+): Promise<string> {
+  const listRes = await tasksClient.tasklists.list({ maxResults: 50 });
+  const existing = (listRes.data.items || []).find(
+    (tl) => String(tl.title || '').trim().toLowerCase() === title.trim().toLowerCase()
+  );
+  if (existing?.id) return existing.id;
+
+  const created = await tasksClient.tasklists.insert({
+    requestBody: { title },
+  });
+  return created.data.id || '@default';
+}
+
+export async function syncLeadToGoogleContacts(lead: {
+  firstName?: string;
+  lastName?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  notes?: string;
+  assignedTo?: string;
+  isShared?: boolean;
+  labels?: string[];
+}): Promise<void> {
+  try {
+    if (Array.isArray(lead.labels) && lead.labels.includes('Trash')) return;
+    const email = String(lead.email || '').trim().toLowerCase();
+    const phone = String(lead.phone || '').trim();
+    if (!email && !phone) return;
+
+    const assignedLower = String(lead.assignedTo || '').toLowerCase();
+    let targets: GmailAdvisorKey[] = ['mark', 'rachael'];
+    if (!lead.isShared) {
+      if (assignedLower.includes('mark') && !assignedLower.includes('rachael')) {
+        targets = ['mark'];
+      } else if (assignedLower.includes('rachael') && !assignedLower.includes('mark')) {
+        targets = ['rachael'];
+      }
+    }
+
+    const query = email || phone;
+    const firstName = String(lead.firstName || lead.name || '').trim() || email.split('@')[0] || 'Client';
+    const lastName = String(lead.lastName || '').trim();
+
+    await Promise.all(
+      targets.map(async (advisorKey) => {
+        try {
+          const client = await getPeopleClientForAdvisor(advisorKey);
+          if (!client || !client.capabilities.contacts) return;
+          const { people } = client;
+
+          const searchRes = await people.people
+            .searchContacts({
+              query,
+              readMask: 'names,emailAddresses,phoneNumbers',
+              pageSize: 5,
+            })
+            .catch(() => null);
+          if ((searchRes?.data?.results || []).length > 0) return;
+
+          let groupResourceName: string | undefined;
+          try {
+            const groupsRes = await people.contactGroups.list({ pageSize: 50 });
+            const foundGroup = (groupsRes.data.contactGroups || []).find(
+              (g) => g.name === 'Davis & Garnett CRM'
+            );
+            if (foundGroup?.resourceName) {
+              groupResourceName = foundGroup.resourceName;
+            } else {
+              const createdGroup = await people.contactGroups.create({
+                requestBody: { contactGroup: { name: 'Davis & Garnett CRM' } },
+              });
+              groupResourceName = createdGroup.data.resourceName || undefined;
+            }
+          } catch {
+            // optional group tagging
+          }
+
+          const created = await people.people.createContact({
+            requestBody: {
+              names: [{ givenName: firstName, familyName: lastName }],
+              ...(email ? { emailAddresses: [{ value: email, type: 'work' }] } : {}),
+              ...(phone ? { phoneNumbers: [{ value: phone, type: 'mobile' }] } : {}),
+              ...(lead.notes ? { biographies: [{ value: String(lead.notes).slice(0, 500) }] } : {}),
+            },
+          });
+
+          if (groupResourceName && created.data.resourceName) {
+            await people.contactGroups.members
+              .modify({
+                resourceName: groupResourceName,
+                requestBody: { resourceNamesToAdd: [created.data.resourceName] },
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // non-blocking per advisor
+        }
+      })
+    );
+  } catch {
+    // non-blocking
+  }
 }
 
 export async function sendViaConnectedGmail(options: {

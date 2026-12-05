@@ -15,6 +15,7 @@ import {
   resolveTeamRecipients,
 } from '@/lib/mail';
 import { resolveInquiryCategory, cleanHumanTopic } from '@/lib/inquiries';
+import { syncLeadToGoogleContacts } from '@/lib/googleWorkspace';
 
 export async function POST(req: Request) {
   try {
@@ -178,6 +179,17 @@ export async function POST(req: Request) {
         }
 
         await kv_setLeads(leads);
+        await syncLeadToGoogleContacts({
+          firstName: derivedFirst,
+          lastName: derivedLast,
+          email,
+          phone,
+          notes: finalMessage,
+          assignedTo: String(
+            customFields.assignedAdvisor || customFields.advisorPreference || body.owner || ''
+          ),
+          isShared: true,
+        });
       } catch (err) {
         console.error('Failed to save lead to ClickMe CRM:', err);
       }

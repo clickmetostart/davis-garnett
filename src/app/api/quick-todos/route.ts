@@ -1,8 +1,18 @@
 import { NextResponse } from 'next/server';
 import { getAgentSession } from '@/lib/auth';
-import { kv_getQuickTodos, kv_setQuickTodos } from '@/lib/kv';
+import {
+  ensureGoogleTaskList,
+  getTasksClientForAdvisor,
+} from '@/lib/googleWorkspace';
+import { kv_getQuickTodos, kv_setQuickTodos, type GmailAdvisorKey } from '@/lib/kv';
 import { makeId } from '@/types/projects';
 import type { QuickTodoItem } from '@/types/cms';
+
+function targetAdvisorsForAssignee(assignee: 'mark' | 'rachael' | 'both'): GmailAdvisorKey[] {
+  if (assignee === 'mark') return ['mark'];
+  if (assignee === 'rachael') return ['rachael'];
+  return ['mark', 'rachael'];
+}
 
 export async function GET() {
   const session = await getAgentSession();
@@ -33,13 +43,40 @@ export async function POST(req: Request) {
         ? 'rachael'
         : 'both';
 
+    const dueDate = body.dueDate ? String(body.dueDate).slice(0, 10) : undefined;
+    const googleTaskIds: NonNullable<QuickTodoItem['googleTaskIds']> = {};
+
+    await Promise.all(
+      targetAdvisorsForAssignee(assignee).map(async (key) => {
+        try {
+          const client = await getTasksClientForAdvisor(key);
+          if (!client || !client.capabilities.tasks) return;
+          const listId = await ensureGoogleTaskList(client.tasks);
+          const inserted = await client.tasks.tasks.insert({
+            tasklist: listId,
+            requestBody: {
+              title,
+              status: 'needsAction',
+              ...(dueDate ? { due: `${dueDate}T00:00:00.000Z` } : {}),
+            },
+          });
+          if (inserted.data.id) {
+            googleTaskIds[key] = { taskListId: listId, taskId: inserted.data.id };
+          }
+        } catch {
+          // non-blocking
+        }
+      })
+    );
+
     const todos = await kv_getQuickTodos();
     const item: QuickTodoItem = {
       id: makeId('qtodo'),
       title,
       assignee,
-      dueDate: body.dueDate ? String(body.dueDate).slice(0, 10) : undefined,
+      dueDate,
       completed: false,
+      ...(Object.keys(googleTaskIds).length > 0 ? { googleTaskIds } : {}),
       createdAt: new Date().toISOString(),
     };
     todos.unshift(item);
@@ -71,6 +108,31 @@ export async function PATCH(req: Request) {
     if (body.assignee === 'mark' || body.assignee === 'rachael' || body.assignee === 'both') {
       item.assignee = body.assignee;
     }
+
+    if (item.googleTaskIds) {
+      await Promise.all(
+        (['mark', 'rachael'] as const).map(async (key) => {
+          const ref = item.googleTaskIds?.[key];
+          if (!ref?.taskId) return;
+          try {
+            const client = await getTasksClientForAdvisor(key);
+            if (!client || !client.capabilities.tasks) return;
+            await client.tasks.tasks.patch({
+              tasklist: ref.taskListId || '@default',
+              task: ref.taskId,
+              requestBody: {
+                title: item.title,
+                status: item.completed ? 'completed' : 'needsAction',
+                ...(item.dueDate ? { due: `${item.dueDate}T00:00:00.000Z` } : {}),
+              },
+            });
+          } catch {
+            // non-blocking
+          }
+        })
+      );
+    }
+
     await kv_setQuickTodos(todos);
     return NextResponse.json({ todo: item, todos }, { status: 200 });
   } catch (err) {
@@ -95,6 +157,25 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     }
     const todos = await kv_getQuickTodos();
+    const target = todos.find((t) => t.id === id);
+    if (target?.googleTaskIds) {
+      await Promise.all(
+        (['mark', 'rachael'] as const).map(async (key) => {
+          const ref = target.googleTaskIds?.[key];
+          if (!ref?.taskId) return;
+          try {
+            const client = await getTasksClientForAdvisor(key);
+            if (!client || !client.capabilities.tasks) return;
+            await client.tasks.tasks.delete({
+              tasklist: ref.taskListId || '@default',
+              task: ref.taskId,
+            });
+          } catch {
+            // non-blocking
+          }
+        })
+      );
+    }
     const next = todos.filter((t) => t.id !== id);
     await kv_setQuickTodos(next);
     return NextResponse.json({ todos: next }, { status: 200 });
@@ -103,4 +184,3 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: 'Failed to delete to-do' }, { status: 500 });
   }
 }
-

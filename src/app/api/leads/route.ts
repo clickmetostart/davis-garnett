@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { kv_getLeads, kv_setLeads } from '@/lib/kv';
+import { syncLeadToGoogleContacts } from '@/lib/googleWorkspace';
 
 export async function GET() {
   try {
@@ -42,6 +43,9 @@ export async function POST(req: Request) {
     }
 
     await kv_setLeads(leads);
+    if (!body.leads && (body.email || body.phone)) {
+      await syncLeadToGoogleContacts(leads[leads.length - 1]);
+    }
     return NextResponse.json({ message: 'Success' }, { status: 201 });
   } catch (error) {
     console.error('Error adding lead(s):', error);
@@ -65,6 +69,9 @@ export async function PUT(req: Request) {
 
     leads[index] = { ...leads[index], ...body };
     await kv_setLeads(leads);
+    if (leads[index].email || leads[index].phone) {
+      await syncLeadToGoogleContacts(leads[index]);
+    }
 
     return NextResponse.json({ message: 'Success', lead: leads[index] }, { status: 200 });
   } catch (error) {

@@ -592,6 +592,7 @@ function CommunicationsContent() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           {isConnected &&
             (!accountConnections[activeAccount]?.capabilities?.calendar ||
+              !accountConnections[activeAccount]?.capabilities?.tasks ||
               !accountConnections[activeAccount]?.capabilities?.drive ||
               !accountConnections[activeAccount]?.capabilities?.contacts) && (
               <button
@@ -608,7 +609,7 @@ function CommunicationsContent() {
                   fontWeight: 700,
                 }}
               >
-                + Enable Calendar, Drive &amp; Contacts
+                + Enable Calendar, Tasks, Drive &amp; Contacts
               </button>
             )}
           {isConnected ? (

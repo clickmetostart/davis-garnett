@@ -46,6 +46,9 @@ function ProjectsHubContent() {
   const [creatingDemo, setCreatingDemo] = useState(false);
   const [inlineInputs, setInlineInputs] = useState<Record<string, string>>({});
   const [newGeneralTodo, setNewGeneralTodo] = useState('');
+  const [syncingGoogleTasks, setSyncingGoogleTasks] = useState(false);
+  const [googleTasksMsg, setGoogleTasksMsg] = useState('');
+  const [googleTasksNeedsReconnect, setGoogleTasksNeedsReconnect] = useState(false);
 
   // Create Modal state
   const [showNewModal, setShowNewModal] = useState(false);
@@ -505,16 +508,70 @@ function ProjectsHubContent() {
         <div className="space-y-6">
           {/* General Team To-Do List */}
           <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-            <div className="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[#111111] text-white flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold">General Team &amp; Daily To-Do List</h2>
-                <p className="text-xs text-white/70">Quick team tasks not tied to a specific client project.</p>
+                <p className="text-xs text-white/70">Quick team tasks synced 2-way with Google Tasks.</p>
               </div>
-              <span className="text-xs font-bold text-[#D4AF37]">
-                {quickTodos.filter((q) => !q.completed).length} Open
-              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  disabled={syncingGoogleTasks}
+                  onClick={async () => {
+                    setSyncingGoogleTasks(true);
+                    setGoogleTasksMsg('');
+                    setGoogleTasksNeedsReconnect(false);
+                    try {
+                      const res = await fetch('/api/google/tasks', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ account: 'both', action: 'sync_all' }),
+                      });
+                      const d = await res.json();
+                      if (!res.ok) {
+                        setGoogleTasksNeedsReconnect(Boolean(d.needsReconnect));
+                        setGoogleTasksMsg(d.error || 'Could not sync Google Tasks.');
+                      } else {
+                        await loadAll();
+                        setGoogleTasksMsg(
+                          `Synced Google Tasks! Pushed ${d.pushedTodos || 0} & pulled ${d.pulledTodos || 0} daily tasks, synced ${d.syncedProjectTasks || 0} project tasks.`
+                        );
+                      }
+                    } finally {
+                      setSyncingGoogleTasks(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#D4AF37] text-[#111111] hover:bg-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                >
+                  {syncingGoogleTasks ? 'Syncing Google Tasks...' : 'Sync Google Tasks'}
+                </button>
+                <span className="text-xs font-bold text-[#D4AF37]">
+                  {quickTodos.filter((q) => !q.completed).length} Open
+                </span>
+              </div>
             </div>
             <div className="p-5 space-y-3">
+              {googleTasksMsg && (
+                <div
+                  className={`p-3 rounded-xl text-xs font-semibold border ${
+                    googleTasksNeedsReconnect
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  }`}
+                >
+                  <span>{googleTasksMsg}</span>
+                  {googleTasksNeedsReconnect && (
+                    <a
+                      href="/api/auth/google"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ml-2 underline font-extrabold"
+                    >
+                      Enable Google Tasks →
+                    </a>
+                  )}
+                </div>
+              )}
               <form onSubmit={addGeneralTodo} className="flex gap-2">
                 <input
                   type="text"

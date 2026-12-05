@@ -40,6 +40,9 @@ export default function TodayCommandCenter() {
   const [newQuickTodo, setNewQuickTodo] = useState('');
   const [addingQuick, setAddingQuick] = useState(false);
   const [creatingDemo, setCreatingDemo] = useState(false);
+  const [syncingTasks, setSyncingTasks] = useState(false);
+  const [tasksSyncMsg, setTasksSyncMsg] = useState('');
+  const [tasksNeedsReconnect, setTasksNeedsReconnect] = useState(false);
 
   const [followUpTarget, setFollowUpTarget] = useState<{
     name: string;
@@ -517,18 +520,73 @@ export default function TodayCommandCenter() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Card 1: Daily + Project To-Dos with Inline Quick Add */}
         <section className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-[#9A7D3A]" />
               <h2 className="font-bold text-gray-900">Needs Attention Today (To-Dos)</h2>
             </div>
-            <Link
-              href="/clickme/projects?view=todos"
-              className="text-xs font-bold text-[#9A7D3A] hover:underline"
-            >
-              All To-Do Lists →
-            </Link>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={syncingTasks}
+                onClick={async () => {
+                  setSyncingTasks(true);
+                  setTasksSyncMsg('');
+                  setTasksNeedsReconnect(false);
+                  try {
+                    const res = await fetch('/api/google/tasks', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ account: 'both', action: 'sync_all' }),
+                    });
+                    const d = await res.json();
+                    if (!res.ok) {
+                      setTasksNeedsReconnect(Boolean(d.needsReconnect));
+                      setTasksSyncMsg(d.error || 'Could not sync Google Tasks.');
+                    } else {
+                      await loadData();
+                      setTasksSyncMsg(
+                        `Synced! +${d.pushedTodos || 0} pushed, +${d.pulledTodos || 0} pulled, ${d.syncedProjectTasks || 0} project tasks.`
+                      );
+                    }
+                  } finally {
+                    setSyncingTasks(false);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/60 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-[11px] font-bold cursor-pointer disabled:opacity-50"
+              >
+                {syncingTasks ? 'Syncing...' : 'Sync Google Tasks'}
+              </button>
+              <Link
+                href="/clickme/projects?view=todos"
+                className="text-xs font-bold text-[#9A7D3A] hover:underline"
+              >
+                All To-Do Lists →
+              </Link>
+            </div>
           </div>
+
+          {tasksSyncMsg && (
+            <div
+              className={`mx-4 mt-3 px-3 py-2 rounded-xl text-[11px] font-semibold border ${
+                tasksNeedsReconnect
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
+            >
+              <span>{tasksSyncMsg}</span>
+              {tasksNeedsReconnect && (
+                <a
+                  href="/api/auth/google"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-2 underline font-extrabold"
+                >
+                  Enable Google Tasks →
+                </a>
+              )}
+            </div>
+          )}
 
           <form onSubmit={handleAddQuickTodo} className="px-4 pt-4 flex gap-2">
             <input

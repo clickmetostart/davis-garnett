@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { kv_getLeads, kv_setLeads } from '@/lib/kv';
 import { escapeHtml, resolveTeamRecipients, sendEmail, wrapDavisGarnettEmail } from '@/lib/mail';
 import { PORTAL_CONFIG } from '@/lib/portalConfig';
+import { syncLeadToGoogleContacts } from '@/lib/googleWorkspace';
 
 export async function POST(req: Request) {
   try {
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
     };
     leads.unshift(newLead);
     await kv_setLeads(leads);
+    await syncLeadToGoogleContacts(newLead);
 
     // Send warm branded thank-you to visitor if email was given
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
