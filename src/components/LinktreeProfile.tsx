@@ -31,11 +31,11 @@ interface LinktreeProfileProps {
 
 export default function LinktreeProfile({ user, featuredListingsData, previewMode }: LinktreeProfileProps) {
   const themeColor = user.themeColor || '#111827';
-  
+
   // Responsive logic for dashboard preview vs public page
   const showDesktopMenu = previewMode ? previewMode === 'desktop' : false;
   const hideDesktopMenuClass = previewMode ? (showDesktopMenu ? "flex" : "hidden") : "hidden md:flex";
-  
+
   const showMobileTab = previewMode ? (previewMode === 'mobile' || previewMode === 'tablet') : false;
   const hideMobileTabClass = previewMode ? (showMobileTab ? "block" : "hidden") : "block md:hidden";
 
@@ -133,7 +133,7 @@ export default function LinktreeProfile({ user, featuredListingsData, previewMod
               <ChevronRightIcon className="w-5 h-5 text-gray-300 group-hover:text-gray-500" />
             </a>
           )}
-          
+
           {user.socialLinks?.redfin && (
             <a href={user.socialLinks.redfin} target="_blank" rel="noopener noreferrer" className="group flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border border-gray-100 hover:border-gray-300 hover:shadow-md transition-all text-gray-800 font-bold">
               <div className="flex items-center gap-3">
@@ -172,10 +172,10 @@ export default function LinktreeProfile({ user, featuredListingsData, previewMod
 
           {/* Custom Links */}
           {(user.customLinks || []).map((link: any, idx: number) => (
-            <a 
-              key={idx} 
-              href={link.url} 
-              target="_blank" 
+            <a
+              key={idx}
+              href={link.url}
+              target="_blank"
               rel="noopener noreferrer"
               className="group flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border border-gray-100 hover:border-gray-300 hover:shadow-md transition-all text-gray-800 font-bold"
             >
@@ -195,37 +195,49 @@ export default function LinktreeProfile({ user, featuredListingsData, previewMod
           <div className="mt-4">
             <h2 className="text-lg font-black text-gray-900 mb-4 px-2" style={{ color: themeColor }}>Featured Listings</h2>
             <div className="flex overflow-x-auto gap-4 pb-6 px-2 snap-x snap-mandatory" style={{ scrollbarWidth: 'none' }}>
-              {featuredListingsData.map((listing: any) => (
-                <a key={listing.id} href={`/listing/${listing.id}`} target="_blank" rel="noopener noreferrer" className="block min-w-[280px] w-72 bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden snap-center hover:shadow-lg transition-shadow flex flex-col">
-                  <div className="h-40 bg-gray-200 relative">
-                    {listing.images && listing.images.length > 0 ? (
-                      <img src={listing.images[0]?.url || listing.images[0]} alt={listing.title} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-400">
-                        <Building className="w-8 h-8 opacity-50" />
+              {featuredListingsData.map((listing: any) => {
+                const rawPrice = String(listing.price || listing.askingPrice || listing.askingRent || '');
+                const formattedPrice = rawPrice.startsWith('$')
+                  ? rawPrice
+                  : rawPrice
+                    ? `$${Number(rawPrice.replace(/[^\d.]/g, '')).toLocaleString()}`
+                    : 'Contact for Price';
+                const beds = listing.specs?.beds ?? listing.beds ?? listing.bedrooms;
+                const baths = listing.specs?.baths ?? listing.baths ?? listing.bathrooms;
+                const sqft = listing.specs?.sqft ?? listing.sqft ?? listing.sqFt;
+                const targetHref = listing.slug ? `/listings/${listing.slug}` : '/properties';
+                return (
+                  <a key={listing.id} href={targetHref} target="_blank" rel="noopener noreferrer" className="block min-w-[280px] w-72 bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden snap-center hover:shadow-lg transition-shadow flex flex-col">
+                    <div className="h-40 bg-gray-200 relative">
+                      {listing.images && listing.images.length > 0 ? (
+                        <img src={listing.images[0]?.url || listing.images[0]} alt={listing.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-400">
+                          <Building className="w-8 h-8 opacity-50" />
+                        </div>
+                      )}
+                      <div className="absolute top-3 left-3 bg-black/70 backdrop-blur text-white px-2 py-1 rounded text-xs font-bold">
+                        {listing.status || 'Active'}
                       </div>
-                    )}
-                    <div className="absolute top-3 left-3 bg-black/70 backdrop-blur text-white px-2 py-1 rounded text-xs font-bold">
-                      {listing.status || 'Active'}
+                      <div className="absolute bottom-3 right-3 bg-white text-gray-900 px-3 py-1.5 rounded-full text-sm font-black shadow-lg">
+                        {formattedPrice}
+                      </div>
                     </div>
-                    <div className="absolute bottom-3 right-3 bg-white text-gray-900 px-3 py-1.5 rounded-full text-sm font-black shadow-lg">
-                      ${listing.price?.toLocaleString()}
+                    <div className="p-4 flex-1 flex flex-col">
+                      <h3 className="font-bold text-gray-900 line-clamp-1 mb-1">{listing.title}</h3>
+                      <p className="text-sm text-gray-500 flex items-center gap-1 mb-3">
+                        <MapPin className="w-3 h-3" />
+                        {listing.city || listing.address?.city || 'Tampa Bay'}, {listing.state || listing.address?.state || 'FL'}
+                      </p>
+                      <div className="mt-auto flex justify-between gap-3 text-xs font-bold text-gray-600 border-t border-gray-100 pt-3">
+                        {beds !== undefined && beds !== '' && <span>{beds} Beds</span>}
+                        {baths !== undefined && baths !== '' && <span>{baths} Baths</span>}
+                        {sqft !== undefined && sqft !== '' && <span>{sqft} SqFt</span>}
+                      </div>
                     </div>
-                  </div>
-                  <div className="p-4 flex-1 flex flex-col">
-                    <h3 className="font-bold text-gray-900 line-clamp-1 mb-1">{listing.title}</h3>
-                    <p className="text-sm text-gray-500 flex items-center gap-1 mb-3">
-                      <MapPin className="w-3 h-3" />
-                      {listing.address?.city || 'Location'}, {listing.address?.state || ''}
-                    </p>
-                    <div className="mt-auto flex justify-between gap-3 text-xs font-bold text-gray-600 border-t border-gray-100 pt-3">
-                      {listing.beds !== undefined && <span>{listing.beds} Beds</span>}
-                      {listing.baths !== undefined && <span>{listing.baths} Baths</span>}
-                      {listing.sqft !== undefined && <span>{listing.sqft?.toLocaleString()} SqFt</span>}
-                    </div>
-                  </div>
-                </a>
-              ))}
+                  </a>
+                );
+              })}
             </div>
           </div>
         )}
@@ -264,21 +276,21 @@ export default function LinktreeProfile({ user, featuredListingsData, previewMod
       {/* Bottom Sticky Tab Bar (Mobile & Tablet only) */}
       <div className={`${hideMobileTabClass} sticky bottom-0 w-full bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] pb-safe z-50`}>
         <div className="flex justify-around items-center py-2 px-1 max-w-md mx-auto">
-          <a href="#" className="flex flex-col items-center gap-0.5 text-gray-500 hover:text-gray-900 transition-colors" style={{ color: themeColor }}>
+          <a href="/" className="flex flex-col items-center gap-0.5 text-gray-500 hover:text-gray-900 transition-colors" style={{ color: themeColor }}>
             <Home className="w-5 h-5" />
             <span className="text-[9px] font-bold">Home</span>
           </a>
-          <a href="#" className="flex flex-col items-center gap-0.5 text-gray-500 hover:text-gray-900 transition-colors">
+          <a href="/properties" className="flex flex-col items-center gap-0.5 text-gray-500 hover:text-gray-900 transition-colors">
             <List className="w-5 h-5" />
             <span className="text-[9px] font-bold">Listings</span>
           </a>
-          <a href="#" className="flex flex-col items-center gap-0.5 text-gray-500 hover:text-gray-900 transition-colors">
+          <a href="/contact" className="flex flex-col items-center gap-0.5 text-gray-500 hover:text-gray-900 transition-colors">
             <Mail className="w-5 h-5" />
             <span className="text-[9px] font-bold">Contact</span>
           </a>
-          <a href="#" className="flex flex-col items-center gap-0.5 text-gray-500 hover:text-gray-900 transition-colors">
+          <a href="/about/mark-davis" className="flex flex-col items-center gap-0.5 text-gray-500 hover:text-gray-900 transition-colors">
             <Calendar className="w-5 h-5" />
-            <span className="text-[9px] font-bold">Schedule</span>
+            <span className="text-[9px] font-bold">About</span>
           </a>
         </div>
       </div>

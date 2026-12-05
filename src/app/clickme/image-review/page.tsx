@@ -726,15 +726,26 @@ export default function ImageReviewPage() {
 
   const updateRecord = (id: string, patch: Partial<ImageReviewRecord>) => {
     const prev = records[id] || { status: "unreviewed", updatedAt: new Date().toISOString() };
+    const nextItem: ImageReviewRecord = {
+      ...prev,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
     const updated: Record<string, ImageReviewRecord> = {
       ...records,
-      [id]: {
-        ...prev,
-        ...patch,
-        updatedAt: new Date().toISOString(),
-      },
+      [id]: nextItem,
     };
-    void persistRecords(updated);
+    setRecords(updated);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    fetch("/api/image-reviews", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, record: nextItem }),
+    }).catch(() => {});
   };
 
   const handleUploadReplacement = async (item: ReviewItem, file: File) => {
@@ -812,6 +823,7 @@ export default function ImageReviewPage() {
   };
 
   const resetAll = () => {
+    if (!confirm('Reset all photo review statuses, notes, and replacement swaps?')) return;
     void persistRecords({});
     try {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -1068,7 +1080,7 @@ export default function ImageReviewPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search title, slug, filename..."
-                className="pl-9 pr-4 py-2 rounded-lg bg-[#f5f3ef] border border-[#111]/10 text-xs text-[#111] w-64 focus:outline-none focus:border-[#D4AF37]"
+                className="pl-9 pr-4 py-2 rounded-lg bg-[#f5f3ef] border border-[#111]/10 text-xs text-[#111] w-full sm:w-64 focus:outline-none focus:border-[#D4AF37]"
               />
             </div>
           </div>

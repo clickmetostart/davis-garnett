@@ -46,8 +46,17 @@ export default function EmailPreviewsPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [sendingTeam, setSendingTeam] = useState(false);
-  const [testTo, setTestTo] = useState("clickme.tostart@gmail.com");
-  const [sendStatus, setSendStatus] = useState<string | null>(null);
+  const [testTo, setTestTo] = useState("");
+  const [sendStatus, setSendStatus] = useState<{ text: string; tone: "ok" | "warn" | "err" } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.user?.email) setTestTo(d.user.email);
+      })
+      .catch(() => {});
+  }, []);
 
   const TEAM_PREVIEW_TO = [
     "mark@davisgarnettsells.com",
@@ -112,15 +121,30 @@ export default function EmailPreviewsPage() {
           isPreview: true,
         }),
       });
+      const [d1, d2] = await Promise.all([
+        r1.json().catch(() => ({})),
+        r2.json().catch(() => ({})),
+      ]);
       if (r1.ok && r2.ok) {
-        setSendStatus(
-          `Sent "${current.crmLabel}" (${advisorTier}) Admin + Client preview emails to ${summaryTargetLabel}.`
-        );
+        if (d1.mocked || d2.mocked) {
+          setSendStatus({
+            text: `Preview generated in dry-run mode (SMTP/Gmail relay not configured) for ${summaryTargetLabel}.`,
+            tone: "warn",
+          });
+        } else {
+          setSendStatus({
+            text: `Sent "${current.crmLabel}" (${advisorTier}) Admin + Client preview emails to ${summaryTargetLabel}.`,
+            tone: "ok",
+          });
+        }
       } else {
-        setSendStatus("Failed to send one or both test previews.");
+        setSendStatus({
+          text: d1.error || d2.error || "Failed to send one or both test previews.",
+          tone: "err",
+        });
       }
     } catch {
-      setSendStatus("Error sending preview emails.");
+      setSendStatus({ text: "Error sending preview emails.", tone: "err" });
     } finally {
       setSending(false);
       setSendingTeam(false);
@@ -129,13 +153,15 @@ export default function EmailPreviewsPage() {
 
   const handleSendTestPair = () => sendPreviewPairTo(testTo, testTo, false);
 
-  const handleSendToFullTeam = () =>
-    sendPreviewPairTo(
+  const handleSendToFullTeam = () => {
+    if (!confirm("Send this Admin + Client preview email pair to both Mark and Rachael?")) return;
+    return sendPreviewPairTo(
       TEAM_PREVIEW_TO,
-      `Mark & Rachael (${TEAM_PREVIEW_TO.join(", ")}) with CC to ClickMe (${TEAM_PREVIEW_CC.join(", ")})`,
+      `Mark & Rachael (${TEAM_PREVIEW_TO.join(", ")})`,
       true,
       TEAM_PREVIEW_CC
     );
+  };
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[1440px] mx-auto text-[#111]">
@@ -181,8 +207,16 @@ export default function EmailPreviewsPage() {
       </div>
 
       {sendStatus && (
-        <div className="mb-6 px-4 py-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-medium">
-          {sendStatus}
+        <div
+          className={`mb-6 px-4 py-3 rounded-lg border text-sm font-medium ${
+            sendStatus.tone === "err"
+              ? "bg-rose-50 border-rose-200 text-rose-900"
+              : sendStatus.tone === "warn"
+              ? "bg-amber-50 border-amber-200 text-amber-900"
+              : "bg-emerald-50 border-emerald-200 text-emerald-900"
+          }`}
+        >
+          {sendStatus.text}
         </div>
       )}
 

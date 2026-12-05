@@ -261,8 +261,8 @@ function ProjectWorkspaceContent() {
               type="button"
               onClick={() => setPreviewClient(!previewClient)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${previewClient
-                  ? 'bg-[#111111] text-[#D4AF37] border-[#111111]'
-                  : 'bg-white text-gray-700 border-gray-200 hover:border-[#D4AF37]'
+                ? 'bg-[#111111] text-[#D4AF37] border-[#111111]'
+                : 'bg-white text-gray-700 border-gray-200 hover:border-[#D4AF37]'
                 }`}
             >
               <Eye className="w-3.5 h-3.5" />
@@ -282,10 +282,10 @@ function ProjectWorkspaceContent() {
               type="button"
               onClick={() => setShowAccessDrawer(true)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${project.access.status === 'active'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : project.access.status === 'paused'
-                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                    : 'bg-red-50 text-red-700 border-red-200'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : project.access.status === 'paused'
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-red-50 text-red-700 border-red-200'
                 }`}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
@@ -296,16 +296,24 @@ function ProjectWorkspaceContent() {
 
         {/* Clickable Stage Pipeline Bar */}
         <div className="bg-[#fbfaf7] border border-gray-200 rounded-xl p-3">
-          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider mb-2">
-            <span className="text-[#9A7D3A]">Deal Stage (Click Any Step to Move): {project.stage}</span>
-            <span className="text-gray-400">
-              {stageIdx + 1} / {stages.length}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span className="text-[#9A7D3A]">Deal Stage (Tap Any Step): {project.stage}</span>
+            <div className="flex items-center gap-2">
+              {stageIdx >= 0 && stageIdx < stages.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => mutate({ action: 'update_meta', stage: stages[stageIdx + 1] })}
+                  className="px-2.5 py-1 rounded-lg bg-[#111111] text-[#D4AF37] text-[10px] font-bold hover:bg-gray-800 cursor-pointer"
+                >
+                  Move to Next Step &rarr;
+                </button>
+              )}
+              <span className="text-gray-400">
+                {stageIdx + 1} / {stages.length}
+              </span>
+            </div>
           </div>
-          <div
-            className="grid gap-1.5"
-            style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}
-          >
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {stages.map((st, idx) => {
               const active = idx === stageIdx;
               const passed = idx <= stageIdx;
@@ -314,7 +322,7 @@ function ProjectWorkspaceContent() {
                   key={st}
                   type="button"
                   onClick={() => mutate({ action: 'update_meta', stage: st })}
-                  className={`text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer truncate ${active
+                  className={`shrink-0 text-left px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${active
                       ? 'bg-[#111111] text-[#D4AF37]'
                       : passed
                         ? 'bg-[#D4AF37]/20 text-gray-800 hover:bg-[#D4AF37]/35'
@@ -358,8 +366,8 @@ function ProjectWorkspaceContent() {
                     type="button"
                     onClick={() => setActiveTab(t.id as any)}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${active
-                        ? 'bg-[#111111] text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
+                      ? 'bg-[#111111] text-white'
+                      : 'text-gray-600 hover:bg-gray-100'
                       }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -438,6 +446,60 @@ function ProjectWorkspaceContent() {
                       <p className="text-xs text-gray-600 mt-1 whitespace-pre-wrap">{m.body}</p>
                     </div>
                   ))}
+                  {clientPreviewData.milestones.length > 0 && (
+                    <div className="border border-gray-200 rounded-2xl overflow-hidden">
+                      <div className="px-4 py-3 bg-[#fbfaf7] border-b border-gray-100 font-bold text-sm">
+                        Key Dates &amp; Milestones
+                      </div>
+                      <div className="divide-y divide-gray-100">
+                        {clientPreviewData.milestones.map((ms) => (
+                          <div key={ms.id} className="px-4 py-3 flex items-center justify-between text-sm">
+                            <span className={ms.completed ? 'line-through text-gray-400' : 'text-gray-900 font-medium'}>
+                              {ms.title}
+                            </span>
+                            <span className="text-xs font-semibold text-[#9A7D3A]">{ms.date}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {clientPreviewData.docLinks.length > 0 && (
+                    <div className="border border-gray-200 rounded-2xl overflow-hidden">
+                      <div className="px-4 py-3 bg-[#fbfaf7] border-b border-gray-100 font-bold text-sm">
+                        Shared Documents
+                      </div>
+                      <div className="divide-y divide-gray-100">
+                        {clientPreviewData.docLinks.map((d) => (
+                          <div key={d.id} className="px-4 py-3 flex items-center justify-between text-sm">
+                            <span className="font-medium text-gray-900">{d.title}</span>
+                            <a href={d.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-[#9A7D3A] underline">
+                              Open
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {(clientPreviewData.dealTeam || []).length > 0 && (
+                    <div className="border border-gray-200 rounded-2xl p-4 space-y-2">
+                      <div className="font-bold text-sm">Your Deal Team</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {clientPreviewData.dealTeam.map((tm: any) => (
+                          <div key={tm.id} className="p-2.5 rounded-xl bg-gray-50 text-xs">
+                            <div className="font-bold text-gray-900">{tm.name}</div>
+                            <div className="text-gray-500">{tm.role}{tm.phone ? ` · ${tm.phone}` : ''}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {((clientPreviewData.homeTours || []).length > 0 || (clientPreviewData.sellerPulses || []).length > 0) && (
+                    <div className="border border-gray-200 rounded-2xl p-4 text-xs text-gray-600">
+                      <strong className="text-gray-900">Activity Feed:</strong>{' '}
+                      {(clientPreviewData.homeTours || []).length} home tour(s) &middot;{' '}
+                      {(clientPreviewData.sellerPulses || []).length} weekly seller pulse update(s) shared.
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -689,8 +751,8 @@ function ProjectWorkspaceContent() {
                         type="button"
                         onClick={() => setNewListVisible(!newListVisible)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${newListVisible
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
                           }`}
                       >
                         {newListVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -754,8 +816,8 @@ function ProjectWorkspaceContent() {
                                 })
                               }
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${list.visibleToClient
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
                                 }`}
                             >
                               {list.visibleToClient ? (
@@ -872,8 +934,8 @@ function ProjectWorkspaceContent() {
                                     })
                                   }
                                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${list.visibleToClient && item.visibleToClient
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200'
                                     }`}
                                   title={
                                     !list.visibleToClient
@@ -901,8 +963,8 @@ function ProjectWorkspaceContent() {
                                       })
                                     }
                                     className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${item.clientCanCheck
-                                        ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                        : 'bg-gray-50 text-gray-500 border-gray-200'
+                                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                      : 'bg-gray-50 text-gray-500 border-gray-200'
                                       }`}
                                     title="Allow client to check this box in their portal"
                                   >
@@ -1046,37 +1108,37 @@ function ProjectWorkspaceContent() {
                   }}
                   className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3"
                 >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-gray-900">Post a Message / Update</h3>
-                      <button
-                        type="button"
-                        disabled={polishingMsg || !msgBody.trim()}
-                        onClick={async () => {
-                          setPolishingMsg(true);
-                          try {
-                            const res = await fetch('/api/ai/assist', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({
-                                action: 'client_update',
-                                notes: msgBody,
-                                clientName: project.clientName,
-                                projectTitle: project.title,
-                                stage: project.stage,
-                              }),
-                            });
-                            const d = await res.json();
-                            if (res.ok && d.text) setMsgBody(d.text);
-                          } finally {
-                            setPolishingMsg(false);
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-[11px] font-bold disabled:opacity-40 cursor-pointer"
-                      >
-                        <Sparkles className="w-3 h-3" />
-                        {polishingMsg ? 'Polishing...' : 'Polish With Gemini AI'}
-                      </button>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-gray-900">Post a Message / Update</h3>
+                    <button
+                      type="button"
+                      disabled={polishingMsg || !msgBody.trim()}
+                      onClick={async () => {
+                        setPolishingMsg(true);
+                        try {
+                          const res = await fetch('/api/ai/assist', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              action: 'client_update',
+                              notes: msgBody,
+                              clientName: project.clientName,
+                              projectTitle: project.title,
+                              stage: project.stage,
+                            }),
+                          });
+                          const d = await res.json();
+                          if (res.ok && d.text) setMsgBody(d.text);
+                        } finally {
+                          setPolishingMsg(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#fdf8eb] border border-[#D4AF37]/50 text-[#9A7D3A] hover:bg-[#D4AF37] hover:text-[#111111] text-[11px] font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      {polishingMsg ? 'Polishing...' : 'Polish With Gemini AI'}
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
                       type="text"
@@ -1108,8 +1170,8 @@ function ProjectWorkspaceContent() {
                       type="button"
                       onClick={() => setMsgVisible(!msgVisible)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${msgVisible
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                     >
                       {msgVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -1150,8 +1212,8 @@ function ProjectWorkspaceContent() {
                             })
                           }
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${m.visibleToClient
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
                             }`}
                         >
                           {m.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
@@ -1207,12 +1269,19 @@ function ProjectWorkspaceContent() {
                     <button
                       type="button"
                       disabled={!contractDateInput}
-                      onClick={() =>
+                      onClick={() => {
+                        if (
+                          project.contractSignedDate === contractDateInput &&
+                          project.milestones.length > 0 &&
+                          !confirm('Florida deadlines for this contract date already exist. Generate again anyway?')
+                        ) {
+                          return;
+                        }
                         mutate({
                           action: 'apply_contract_deadlines',
                           contractSignedDate: contractDateInput,
-                        })
-                      }
+                        });
+                      }}
                       className="px-4 py-2 rounded-xl bg-[#111111] text-white hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-bold disabled:opacity-40 cursor-pointer"
                     >
                       Generate Dates
@@ -1267,8 +1336,8 @@ function ProjectWorkspaceContent() {
                       type="button"
                       onClick={() => setMsVisible(!msVisible)}
                       className={`p-2 rounded-xl border cursor-pointer ${msVisible
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       title={msVisible ? 'Client Sees' : 'Team Only'}
                     >
@@ -1334,8 +1403,8 @@ function ProjectWorkspaceContent() {
                               })
                             }
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${ms.visibleToClient
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
                               }`}
                           >
                             {ms.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
@@ -1425,8 +1494,8 @@ function ProjectWorkspaceContent() {
                       type="button"
                       onClick={() => setDocVisible(!docVisible)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${docVisible
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                     >
                       {docVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -1472,8 +1541,8 @@ function ProjectWorkspaceContent() {
                               })
                             }
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${d.visibleToClient
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
                               }`}
                           >
                             {d.visibleToClient ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
@@ -1565,8 +1634,8 @@ function ProjectWorkspaceContent() {
                       type="button"
                       onClick={() => setCtcVisible(!ctcVisible)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${ctcVisible
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                     >
                       {ctcVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -1610,8 +1679,8 @@ function ProjectWorkspaceContent() {
                             })
                           }
                           className={`p-1.5 rounded-lg border cursor-pointer ${c.visibleToClient
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
                             }`}
                         >
                           {c.visibleToClient ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -1713,8 +1782,8 @@ function ProjectWorkspaceContent() {
                           type="button"
                           onClick={() => setTourVisible(!tourVisible)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${tourVisible
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
                             }`}
                         >
                           {tourVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -1738,10 +1807,10 @@ function ProjectWorkspaceContent() {
                             </div>
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${t.status === 'Favorite'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : t.status === 'Maybe'
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-gray-100 text-gray-600'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : t.status === 'Maybe'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-gray-100 text-gray-600'
                                 }`}
                             >
                               {t.status}
@@ -1798,29 +1867,44 @@ function ProjectWorkspaceContent() {
                     >
                       <h3 className="text-sm font-bold text-gray-900">Post Weekly Seller Marketing Pulse</h3>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input
-                          type="text"
-                          value={pulseWeek}
-                          onChange={(e) => setPulseWeek(e.target.value)}
-                          placeholder="Week of..."
-                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          value={pulseShowings}
-                          onChange={(e) => setPulseShowings(Number(e.target.value))}
-                          placeholder="Showings this week"
-                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          value={pulseViews}
-                          onChange={(e) => setPulseViews(Number(e.target.value))}
-                          placeholder="Online views"
-                          className="px-3 py-2 rounded-xl border border-gray-200 text-sm"
-                        />
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                            Week Of
+                          </label>
+                          <input
+                            type="text"
+                            value={pulseWeek}
+                            onChange={(e) => setPulseWeek(e.target.value)}
+                            placeholder="Week of..."
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                            Showings This Week
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={pulseShowings}
+                            onChange={(e) => setPulseShowings(Number(e.target.value))}
+                            placeholder="0"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                            Online Views
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={pulseViews}
+                            onChange={(e) => setPulseViews(Number(e.target.value))}
+                            placeholder="0"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                          />
+                        </div>
                       </div>
                       <textarea
                         rows={2}
@@ -1848,8 +1932,8 @@ function ProjectWorkspaceContent() {
                           type="button"
                           onClick={() => setPulseVisible(!pulseVisible)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${pulseVisible
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
                             }`}
                         >
                           {pulseVisible ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -1998,8 +2082,8 @@ function ProjectWorkspaceContent() {
                 <div className="flex flex-wrap items-center gap-2 mt-2">
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${selectedTodoObj.list.visibleToClient && selectedTodoObj.item.visibleToClient
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border-amber-200'
                       }`}
                   >
                     {selectedTodoObj.list.visibleToClient && selectedTodoObj.item.visibleToClient ? (
@@ -2058,8 +2142,8 @@ function ProjectWorkspaceContent() {
                   <div
                     key={c.id}
                     className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${c.visibleToClient
-                        ? 'bg-white border-gray-200'
-                        : 'bg-amber-50/70 border-amber-200'
+                      ? 'bg-white border-gray-200'
+                      : 'bg-amber-50/70 border-amber-200'
                       }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -2082,8 +2166,8 @@ function ProjectWorkspaceContent() {
                               })
                             }
                             className={`px-2 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${c.visibleToClient
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-amber-100 text-amber-900'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-amber-100 text-amber-900'
                               }`}
                           >
                             {c.visibleToClient ? (
@@ -2140,8 +2224,8 @@ function ProjectWorkspaceContent() {
                   type="button"
                   onClick={() => setCommentVisible(!commentVisible)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${commentVisible
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
                     }`}
                 >
                   {commentVisible ? <Eye className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
@@ -2258,8 +2342,8 @@ function ProjectWorkspaceContent() {
                       type="button"
                       onClick={() => mutate({ action: 'update_access', status: st.id })}
                       className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${project.access.status === st.id
-                          ? st.cls
-                          : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                        ? st.cls
+                        : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
                         }`}
                     >
                       {st.label}

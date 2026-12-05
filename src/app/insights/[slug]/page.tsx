@@ -5,6 +5,8 @@ import ProposalNav from '@/components/ProposalNav';
 import SiteFooter from '@/components/SiteFooter';
 import { kv_getCmsPosts, kv_getImageReviews } from '@/lib/kv';
 import { PORTAL_CONFIG } from '@/lib/portalConfig';
+import { getLocalIsoDate } from '@/lib/dateLocal';
+import { markdownToSafeHtml } from '@/lib/markdown';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +18,13 @@ export default async function PublicInsightArticlePage(props: {
     kv_getCmsPosts(),
     kv_getImageReviews(),
   ]);
-  const post = posts.find((p) => p.slug === slug && p.status === 'published');
+  const todayIso = getLocalIsoDate();
+  const post = posts.find(
+    (p) =>
+      p.slug === slug &&
+      (p.status === 'published' ||
+        (p.status === 'scheduled' && p.scheduledFor && p.scheduledFor <= todayIso))
+  );
 
   if (!post) {
     notFound();
@@ -27,7 +35,7 @@ export default async function PublicInsightArticlePage(props: {
     ? '/placeholders/dg-brand-placeholder.webp'
     : reviewRec?.replacementUrl || post.heroImage;
 
-  const sections = post.bodyMarkdown.split(/\n{2,}/).filter(Boolean);
+  const renderedHtml = markdownToSafeHtml(post.bodyMarkdown);
   const mark = PORTAL_CONFIG.advisors.find((a) => a.key === 'mark')!;
   const rachael = PORTAL_CONFIG.advisors.find((a) => a.key === 'rachael')!;
 
@@ -64,28 +72,10 @@ export default async function PublicInsightArticlePage(props: {
           </div>
         )}
 
-        <article className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-10 shadow-xs space-y-5 leading-relaxed text-gray-800">
-          {sections.map((block, idx) => {
-            if (block.startsWith('## ')) {
-              const [headingLine, ...rest] = block.split('\n');
-              return (
-                <div key={idx} className="space-y-2 pt-2">
-                  <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0A1628]">
-                    {headingLine.replace(/^##\s*/, '')}
-                  </h2>
-                  {rest.length > 0 && (
-                    <p className="text-base text-gray-700 whitespace-pre-line">{rest.join('\n')}</p>
-                  )}
-                </div>
-              );
-            }
-            return (
-              <p key={idx} className="text-base text-gray-700 whitespace-pre-line">
-                {block}
-              </p>
-            );
-          })}
-        </article>
+        <article
+          className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-10 shadow-xs space-y-4 leading-relaxed text-gray-800"
+          dangerouslySetInnerHTML={{ __html: renderedHtml }}
+        />
 
         <section className="bg-[#0A1628] text-white rounded-2xl p-6 sm:p-8 border-b-4 border-[#D4AF37] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-1.5">

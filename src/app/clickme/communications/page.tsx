@@ -325,14 +325,20 @@ function CommunicationsContent() {
 
   const handleTrashThread = async (threadId: string) => {
     if (activeLabelId?.startsWith('WEB_')) {
-      if (!confirm('Permanently delete this web submission?')) return;
+      if (!confirm('Remove this web submission from inbox?')) return;
       try {
         const res = await fetch('/api/email/threads/toggle-spam', {
-           method: 'POST',
-           headers: { 'Content-Type': 'application/json' },
-           body: JSON.stringify({ threadId, isSpam: true }) // Technically this just marks it as spam for now, or we could add a hard delete. Let's stick to the prompt.
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ threadId, isSpam: true }),
         });
-      } catch (e) {}
+        if (res.ok) {
+          setThreads((prev) => prev.filter((t) => t.id !== threadId));
+          if (activeThreadId === threadId) setActiveThreadId(null);
+        }
+      } catch (e) {
+        console.error(e);
+      }
       return;
     }
     if (!confirm('Move this thread to trash?')) return;
@@ -356,7 +362,7 @@ function CommunicationsContent() {
     return `
       <div style="font-family: Arial, sans-serif; color: #111827; margin-top: 20px; padding-top: 10px; border-top: 1px solid #e5e7eb; max-width: 500px;">
         <div style="display: flex; align-items: center; gap: 15px;">
-          ${data.avatar ? `<img src="${data.avatar.startsWith('http') ? data.avatar : `https://www.clickme.life${data.avatar}`}" style="width: 55px; height: 55px; border-radius: 50%; object-fit: cover; border: 2px solid #e5e7eb;" alt="${data.name}" />` : ''}
+          ${data.avatar ? `<img src="${data.avatar.startsWith('http') ? data.avatar : `https://www.davisgarnettsells.com${data.avatar}`}" style="width: 55px; height: 55px; border-radius: 50%; object-fit: cover; border: 2px solid #e5e7eb;" alt="${data.name}" />` : ''}
           <div>
             <div style="font-size: 15px; font-weight: 800; color: #111827; letter-spacing: -0.5px;">${data.name || 'Your Name'}</div>
             <div style="font-size: 13px; color: #6b7280; font-weight: 500;">${data.title || 'Your Title'}</div>
@@ -414,10 +420,16 @@ function CommunicationsContent() {
     if (isActive) nextStep();
   };
 
+  const [commToast, setCommToast] = useState<string | null>(null);
+  const showCommToast = (msg: string) => {
+    setCommToast(msg);
+    setTimeout(() => setCommToast(null), 3200);
+  };
+
   const saveSignature = async () => {
     setIsSavingSignature(true);
     try {
-      await fetch('/api/users/signature', {
+      const res = await fetch('/api/users/signature', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -425,10 +437,15 @@ function CommunicationsContent() {
           signatureData: signatureData
         })
       });
-      alert('Signature saved successfully!');
-      if (isActive) nextStep();
+      if (res.ok) {
+        showCommToast('Email signature saved ✓');
+        if (isActive) nextStep();
+      } else {
+        showCommToast('Could not save signature right now.');
+      }
     } catch (err) {
       console.error(err);
+      showCommToast('Network error saving signature.');
     }
     setIsSavingSignature(false);
   };
@@ -438,9 +455,15 @@ function CommunicationsContent() {
     if (!composeData.to || !composeData.subject || !composeData.message) return;
     setIsSending(true);
     
+    const safeHtmlBody = composeData.message
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br/>');
+
     const finalMessage = `
       <div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #111827;">
-        ${composeData.message.replace(/\\n/g, '<br/>')}
+        ${safeHtmlBody}
       </div>
       <br/>
       ${signatureText}
@@ -457,12 +480,12 @@ function CommunicationsContent() {
         })
       });
       if (res.ok) {
-        alert('Email sent successfully!');
+        showCommToast('Email sent ✓');
         setComposeData({ to: '', cc: '', bcc: '', subject: '', message: '' });
         setActiveView('inbox');
         fetchEmails('SENT');
       } else {
-        alert('Failed to send email.');
+        showCommToast('Failed to send email. Check Gmail connection.');
       }
     } catch (err) {
       console.error(err);
@@ -486,16 +509,22 @@ function CommunicationsContent() {
     });
     setThreads(updatedThreads);
 
+    const safeReply = originalText
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br/>');
+
     const finalMessage = `
       <div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #111827;">
-        ${originalText.replace(/\\n/g, '<br/>')}
+        ${safeReply}
       </div>
       <br/>
       ${signatureText}
     `;
 
     try {
-      await fetch('/api/gmail/send', {
+      const res = await fetch('/api/gmail/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -503,9 +532,11 @@ function CommunicationsContent() {
           subject: activeThread.subject.startsWith('Re:') ? activeThread.subject : `Re: ${activeThread.subject}`,
           account: activeAccount,
           message: finalMessage,
-          threadId: activeThread.id
+          threadId: activeLabelId?.startsWith('WEB_') ? undefined : activeThread.id
         })
       });
+      if (!res.ok) showCommToast('Could not send reply via Gmail.');
+      else showCommToast('Reply sent ✓');
     } catch (err) {
       console.error("Failed to reply", err);
     }
@@ -554,7 +585,12 @@ function CommunicationsContent() {
   }
 
   return (
-    <div className="flex-1 flex flex-col bg-[#f9fafb] min-h-screen lg:h-screen font-sans">
+    <div className="flex-1 flex flex-col bg-[#f9fafb] min-h-screen lg:h-[calc(100vh-57px)] font-sans">
+      {commToast && (
+        <div className="fixed bottom-4 right-4 z-50 bg-gray-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg">
+          {commToast}
+        </div>
+      )}
       {/* Header */}
       <div className="px-4 py-3 sm:px-6 sm:py-4 bg-white border-b border-gray-200 flex flex-wrap justify-between items-center gap-3 shrink-0">
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
@@ -852,7 +888,7 @@ function CommunicationsContent() {
                             maxWidth: '85%',
                             boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
                           }}>
-                            <div dangerouslySetInnerHTML={{ __html: msg.text.replace(/\\n/g, '<br/>') }} style={{ fontSize: '0.95rem', lineHeight: '1.6' }} />
+                            <div dangerouslySetInnerHTML={{ __html: msg.text.replace(/\n/g, '<br/>') }} style={{ fontSize: '0.95rem', lineHeight: '1.6' }} />
                           </div>
                           <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.5rem', padding: '0 0.5rem' }}>
                             {isMine ? 'You' : activeThread?.from.split('<')[0].trim()} • {msg.time}
@@ -981,42 +1017,42 @@ function CommunicationsContent() {
                     </button>
                   </div>
 
-                  <div id="sig-fields-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div id="sig-fields-grid" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Full Name</label>
-                      <input type="text" value={signatureData.name} onChange={e => setSignatureData({...signatureData, name: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. John Doe" />
+                      <input type="text" value={signatureData.name} onChange={e => setSignatureData({...signatureData, name: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. Rachael Garnett" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Title/Slogan/Mantra</label>
-                      <input type="text" value={signatureData.title} onChange={e => setSignatureData({...signatureData, title: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. Branch Manager" />
+                      <input type="text" value={signatureData.title} onChange={e => setSignatureData({...signatureData, title: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. REALTOR® · Commercial & Residential" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Company Name</label>
-                      <input type="text" value={signatureData.company} onChange={e => setSignatureData({...signatureData, company: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. Acme Corp" />
+                      <input type="text" value={signatureData.company} onChange={e => setSignatureData({...signatureData, company: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. Davis & Garnett Real Estate" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Mobile Phone</label>
-                      <input type="text" value={signatureData.phone} onChange={e => setSignatureData({...signatureData, phone: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. (555) 123-4567" />
+                      <input type="text" value={signatureData.phone} onChange={e => setSignatureData({...signatureData, phone: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. (727) 808-3344" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Office Phone</label>
-                      <input type="text" value={signatureData.officePhone} onChange={e => setSignatureData({...signatureData, officePhone: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. (800) 123-4567" />
+                      <input type="text" value={signatureData.officePhone} onChange={e => setSignatureData({...signatureData, officePhone: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. (941) 737-4127" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Fax Number</label>
-                      <input type="text" value={signatureData.faxPhone} onChange={e => setSignatureData({...signatureData, faxPhone: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. (312) 555-9999" />
+                      <input type="text" value={signatureData.faxPhone} onChange={e => setSignatureData({...signatureData, faxPhone: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="Optional" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Email Address</label>
-                      <input type="text" value={signatureData.email} onChange={e => setSignatureData({...signatureData, email: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. john@example.com" />
+                      <input type="text" value={signatureData.email} onChange={e => setSignatureData({...signatureData, email: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. rachael@davisgarnettsells.com" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Website</label>
-                      <input type="text" value={signatureData.website} onChange={e => setSignatureData({...signatureData, website: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. ClickMehomeloans.com" />
+                      <input type="text" value={signatureData.website} onChange={e => setSignatureData({...signatureData, website: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. davisgarnettsells.com" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', gridColumn: '1 / -1' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Office Address</label>
-                      <input type="text" value={signatureData.address} onChange={e => setSignatureData({...signatureData, address: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="e.g. 123 Main St, Chicago, IL" />
+                      <input type="text" value={signatureData.address} onChange={e => setSignatureData({...signatureData, address: e.target.value})} style={{ padding: '0.8rem', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', color: '#111827', backgroundColor: '#fff' }} placeholder="3903 Northdale Blvd Suite 115W, Tampa, FL 33624" />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', gridColumn: '1 / -1' }}>
                       <label style={{ fontWeight: 600, color: '#4b5563', fontSize: '0.85rem' }}>Google Review Link</label>

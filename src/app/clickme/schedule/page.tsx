@@ -17,10 +17,12 @@ import {
   Video,
   UserPlus,
   ExternalLink,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { ProjectDocument } from '@/types/projects';
 import type { CalendarEventCategory, CalendarEventItem, CmsPost } from '@/types/cms';
+import { formatFriendlyDate, getLocalIsoDate } from '@/lib/dateLocal';
 
 interface UnifiedCalItem {
   id: string;
@@ -81,15 +83,21 @@ export default function MasterSchedulePage() {
   const [syncingGoogle, setSyncingGoogle] = useState(false);
   const [invitingEventId, setInvitingEventId] = useState<string | null>(null);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getLocalIsoDate();
   const [cursorDate, setCursorDate] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState<string>(todayIso);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setViewMode('agenda');
+    }
+  }, []);
 
   // Add Event modal
   const [showAddModal, setShowAddModal] = useState(false);
   const [evTitle, setEvTitle] = useState('');
   const [evDate, setEvDate] = useState(todayIso);
-  const [evTime, setEvTime] = useState('10:00 AM');
+  const [evTime, setEvTime] = useState('10:00');
   const [evCat, setEvCat] = useState<CalendarEventCategory>('Showing');
   const [evAssignee, setEvAssignee] = useState<'both' | 'mark' | 'rachael'>('both');
   const [evLocation, setEvLocation] = useState('');
@@ -566,9 +574,8 @@ export default function MasterSchedulePage() {
                 key={m.id}
                 type="button"
                 onClick={() => setViewMode(m.id as any)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  viewMode === m.id ? 'bg-[#111111] text-white' : 'text-gray-600 hover:text-gray-900'
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${viewMode === m.id ? 'bg-[#111111] text-white' : 'text-gray-600 hover:text-gray-900'
+                  }`}
               >
                 {m.label}
               </button>
@@ -632,11 +639,10 @@ export default function MasterSchedulePage() {
               key={f.id}
               type="button"
               onClick={() => setFilter(f.id as any)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                filter === f.id
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${filter === f.id
                   ? 'bg-[#111111] text-white border-[#111111]'
                   : 'bg-white text-gray-600 border-gray-200 hover:border-[#D4AF37]'
-              }`}
+                }`}
             >
               {f.label}
             </button>
@@ -665,15 +671,13 @@ export default function MasterSchedulePage() {
                   <div
                     key={cell.iso}
                     onClick={() => setSelectedDay(cell.iso)}
-                    className={`min-h-[96px] p-1.5 border-b border-r border-gray-100 cursor-pointer transition-colors ${
-                      !cell.inMonth ? 'bg-gray-50/70 text-gray-400' : 'bg-white'
-                    } ${isSelected ? 'ring-2 ring-inset ring-[#D4AF37]' : 'hover:bg-[#fbfaf7]'}`}
+                    className={`min-h-[96px] p-1.5 border-b border-r border-gray-100 cursor-pointer transition-colors ${!cell.inMonth ? 'bg-gray-50/70 text-gray-400' : 'bg-white'
+                      } ${isSelected ? 'ring-2 ring-inset ring-[#D4AF37]' : 'hover:bg-[#fbfaf7]'}`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span
-                        className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ${
-                          isToday ? 'bg-[#111111] text-[#D4AF37]' : ''
-                        }`}
+                        className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ${isToday ? 'bg-[#111111] text-[#D4AF37]' : ''
+                          }`}
                       >
                         {cell.dayNum}
                       </span>
@@ -711,7 +715,9 @@ export default function MasterSchedulePage() {
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#9A7D3A]">
                   Selected Day
                 </div>
-                <h2 className="text-lg font-extrabold text-gray-900">{selectedDay}</h2>
+                <h2 className="text-lg font-extrabold text-gray-900">
+                  {formatFriendlyDate(selectedDay)}
+                </h2>
               </div>
               <button
                 type="button"
@@ -739,82 +745,96 @@ export default function MasterSchedulePage() {
                     ev.attendees?.some((a) => a.toLowerCase().includes(partnerKey))
                   );
                   return (
-                  <div key={ev.id} className="p-3 rounded-xl border border-gray-100 bg-[#fbfaf7] space-y-2">
-                    <div className="flex items-start gap-2">
-                      {ev.kind !== 'marketing' && ev.kind !== 'google' && (
-                        <button
-                          type="button"
-                          onClick={() => toggleEvent(ev)}
-                          className="mt-0.5 text-gray-400 hover:text-emerald-600 cursor-pointer shrink-0"
-                        >
-                          {ev.completed ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                          ) : (
-                            <Circle className="w-4 h-4" />
-                          )}
-                        </button>
-                      )}
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className={`text-xs font-bold ${ev.completed ? 'line-through text-gray-400' : 'text-gray-900'}`}>
-                          {ev.title}
-                        </div>
-                        <div className="text-[11px] text-gray-500">
-                          {ev.category}
-                          {ev.time ? ` · ${ev.time}` : ''}
-                          {ev.projectTitle ? ` · ${ev.projectTitle}` : ''}
-                        </div>
-                        {ev.location && (
-                          <div className="text-[11px] text-gray-600 flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-[#9A7D3A] shrink-0" />
-                            <span className="truncate">{ev.location}</span>
-                          </div>
+                    <div key={ev.id} className="p-3 rounded-xl border border-gray-100 bg-[#fbfaf7] space-y-2">
+                      <div className="flex items-start gap-2">
+                        {ev.kind !== 'marketing' && ev.kind !== 'google' && (
+                          <button
+                            type="button"
+                            onClick={() => toggleEvent(ev)}
+                            className="mt-0.5 text-gray-400 hover:text-emerald-600 cursor-pointer shrink-0"
+                          >
+                            {ev.completed ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            ) : (
+                              <Circle className="w-4 h-4" />
+                            )}
+                          </button>
                         )}
-                        {ev.attendees && ev.attendees.length > 0 && (
-                          <div className="text-[10px] text-gray-500 truncate">
-                            Guests: {ev.attendees.join(', ')}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className={`text-xs font-bold ${ev.completed ? 'line-through text-gray-400' : 'text-gray-900'}`}>
+                            {ev.title}
                           </div>
+                          <div className="text-[11px] text-gray-500">
+                            {ev.category}
+                            {ev.time ? ` · ${ev.time}` : ''}
+                            {ev.projectTitle ? ` · ${ev.projectTitle}` : ''}
+                          </div>
+                          {ev.location && (
+                            <div className="text-[11px] text-gray-600 flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-[#9A7D3A] shrink-0" />
+                              <span className="truncate">{ev.location}</span>
+                            </div>
+                          )}
+                          {ev.attendees && ev.attendees.length > 0 && (
+                            <div className="text-[10px] text-gray-500 truncate">
+                              Guests: {ev.attendees.join(', ')}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {ev.projectId && (
+                          <Link href={ev.href} className="text-[11px] font-bold text-[#9A7D3A] hover:underline">
+                            Open Project →
+                          </Link>
+                        )}
+                        {ev.meetLink && (
+                          <a
+                            href={ev.meetLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold"
+                          >
+                            <Video className="w-3 h-3" /> Google Meet
+                          </a>
+                        )}
+                        {ev.googleHtmlLink && (
+                          <a
+                            href={ev.googleHtmlLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline"
+                          >
+                            Open in Google <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                        {ev.googleEventId && ev.googleCalendarAccount && !partnerAlreadyInvited && (
+                          <button
+                            type="button"
+                            disabled={invitingEventId === ev.id}
+                            onClick={() => handleInvitePartnerToEvent(ev, partnerEmail)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#111111] text-[#D4AF37] text-[10px] font-bold cursor-pointer"
+                          >
+                            <UserPlus className="w-3 h-3" /> {partnerLabel}
+                          </button>
+                        )}
+                        {ev.kind === 'event' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch(`/api/calendar?id=${encodeURIComponent(ev.id)}`, {
+                                method: 'DELETE',
+                              });
+                              loadSchedule();
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-50 text-rose-600 text-[10px] font-bold hover:bg-rose-100 cursor-pointer"
+                            title="Delete event"
+                          >
+                            <Trash2 className="w-3 h-3" /> Delete
+                          </button>
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {ev.projectId && (
-                        <Link href={ev.href} className="text-[11px] font-bold text-[#9A7D3A] hover:underline">
-                          Open Project →
-                        </Link>
-                      )}
-                      {ev.meetLink && (
-                        <a
-                          href={ev.meetLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold"
-                        >
-                          <Video className="w-3 h-3" /> Google Meet
-                        </a>
-                      )}
-                      {ev.googleHtmlLink && (
-                        <a
-                          href={ev.googleHtmlLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline"
-                        >
-                          Open in Google <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
-                      {ev.googleEventId && ev.googleCalendarAccount && !partnerAlreadyInvited && (
-                        <button
-                          type="button"
-                          disabled={invitingEventId === ev.id}
-                          onClick={() => handleInvitePartnerToEvent(ev, partnerEmail)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#111111] text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#111111] text-[10px] font-bold cursor-pointer"
-                        >
-                          <UserPlus className="w-3 h-3" />
-                          {invitingEventId === ev.id ? 'Inviting...' : partnerLabel}
-                        </button>
-                      )}
-                    </div>
-                  </div>
                   );
                 })}
               </div>
@@ -829,9 +849,8 @@ export default function MasterSchedulePage() {
             return (
               <div
                 key={cell.iso}
-                className={`bg-white rounded-2xl border p-3 min-h-[260px] flex flex-col gap-2 ${
-                  isToday ? 'border-[#D4AF37] ring-1 ring-[#D4AF37]' : 'border-gray-200'
-                }`}
+                className={`bg-white rounded-2xl border p-3 min-h-[260px] flex flex-col gap-2 ${isToday ? 'border-[#D4AF37] ring-1 ring-[#D4AF37]' : 'border-gray-200'
+                  }`}
               >
                 <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                   <div>
@@ -878,12 +897,13 @@ export default function MasterSchedulePage() {
             return (
               <div key={date} className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
                 <div
-                  className={`px-5 py-3 border-b border-gray-100 flex items-center justify-between ${
-                    isToday ? 'bg-[#fdf8eb]' : isPast ? 'bg-red-50/40' : 'bg-gray-50/60'
-                  }`}
+                  className={`px-5 py-3 border-b border-gray-100 flex items-center justify-between ${isToday ? 'bg-[#fdf8eb]' : isPast ? 'bg-red-50/40' : 'bg-gray-50/60'
+                    }`}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-extrabold text-gray-900">{date}</span>
+                    <span className="text-sm font-extrabold text-gray-900">
+                      {formatFriendlyDate(date)}
+                    </span>
                     {isToday && (
                       <span className="px-2 py-0.5 rounded-full bg-[#D4AF37] text-[#111111] text-[10px] font-extrabold uppercase">
                         Today
@@ -902,7 +922,7 @@ export default function MasterSchedulePage() {
                   {dayEvents.map((ev) => (
                     <div key={`${ev.kind}-${ev.id}`} className="px-5 py-3.5 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
-                        {ev.kind !== 'marketing' && (
+                        {ev.kind !== 'marketing' && ev.kind !== 'google' && (
                           <button
                             type="button"
                             onClick={() => toggleEvent(ev)}
@@ -917,9 +937,8 @@ export default function MasterSchedulePage() {
                         )}
                         <div className="min-w-0">
                           <div
-                            className={`text-sm font-semibold truncate ${
-                              ev.completed ? 'line-through text-gray-400' : 'text-gray-900'
-                            }`}
+                            className={`text-sm font-semibold truncate ${ev.completed ? 'line-through text-gray-400' : 'text-gray-900'
+                              }`}
                           >
                             {ev.title}
                           </div>
@@ -937,12 +956,38 @@ export default function MasterSchedulePage() {
                             <Eye className="w-3 h-3" /> Client Sees
                           </span>
                         )}
-                        <Link
-                          href={ev.href}
-                          className="text-xs font-bold text-[#9A7D3A] hover:underline whitespace-nowrap"
-                        >
-                          Open <ArrowRight className="w-3 h-3 inline" />
-                        </Link>
+                        {ev.googleHtmlLink ? (
+                          <a
+                            href={ev.googleHtmlLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-bold text-blue-600 hover:underline whitespace-nowrap"
+                          >
+                            Google <ExternalLink className="w-3 h-3 inline" />
+                          </a>
+                        ) : ev.href && ev.href !== '/clickme/schedule' ? (
+                          <Link
+                            href={ev.href}
+                            className="text-xs font-bold text-[#9A7D3A] hover:underline whitespace-nowrap"
+                          >
+                            Open <ArrowRight className="w-3 h-3 inline" />
+                          </Link>
+                        ) : null}
+                        {ev.kind === 'event' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch(`/api/calendar?id=${encodeURIComponent(ev.id)}`, {
+                                method: 'DELETE',
+                              });
+                              loadSchedule();
+                            }}
+                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            title="Delete event"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -960,7 +1005,7 @@ export default function MasterSchedulePage() {
           onClick={() => setShowAddModal(false)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-gray-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 bg-[#111111] text-white flex items-center justify-between">
@@ -1002,10 +1047,9 @@ export default function MasterSchedulePage() {
                     Time
                   </label>
                   <input
-                    type="text"
+                    type="time"
                     value={evTime}
                     onChange={(e) => setEvTime(e.target.value)}
-                    placeholder="10:00 AM"
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
                   />
                 </div>

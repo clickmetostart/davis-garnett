@@ -61,6 +61,12 @@ export const KEYS = {
   gmailTokenPrefix: 'dg:gmail_tokens:',
   clientChatPrefix: 'dg:client_chat:',
   chatTokenPrefix: 'dg:chat_token:',
+  users: 'dg:users',
+  loftyToken: 'dg:lofty_token',
+  listingFolders: 'dg:listing_folders',
+  officeLocations: 'dg:office_locations',
+  brandAssets: 'dg:brand_assets',
+  signaturePrefix: 'dg:signature:',
 } as const;
 
 async function readSeedJson<T>(filename: string, fallback: T): Promise<T> {
@@ -668,5 +674,261 @@ export async function kv_deleteChatToken(token: string): Promise<void> {
   const store = await readLocalClientChatsStore();
   delete store.tokens[token];
   await writeLocalClientChatsStore(store);
+}
+
+/* ── Users & Auth Alias Matching ── */
+
+export async function kv_getUsers(): Promise<any[]> {
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const val = await redis.get<any[]>(KEYS.users);
+      if (Array.isArray(val) && val.length > 0) return val;
+      const seedObj = await readSeedJson<{ users?: any[] } | any[]>('users.json', { users: [] });
+      const seed = Array.isArray(seedObj) ? seedObj : seedObj.users || [];
+      await redis.set(KEYS.users, seed);
+      return seed;
+    } catch (err) {
+      console.error('Redis kv_getUsers error:', err);
+    }
+  }
+  const seedObj = await readSeedJson<{ users?: any[] } | any[]>('users.json', { users: [] });
+  return Array.isArray(seedObj) ? seedObj : seedObj.users || [];
+}
+
+export async function kv_setUsers(users: any[]): Promise<void> {
+  const redis = getRedis();
+  if (redis) {
+    await redis.set(KEYS.users, users);
+    return;
+  }
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'data', 'users.json');
+    await fs.writeFile(filePath, JSON.stringify({ users }, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Unable to write local users.json:', err);
+  }
+}
+
+export function findUserByEmailOrAlias(users: any[], email?: string | null): any | null {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return null;
+  const exact = users.find((u: any) => String(u?.email || '').toLowerCase() === clean);
+  if (exact) return exact;
+
+  const isMark =
+    clean === 'mark@davisgarnettsells.com' ||
+    clean === 'msdavis118@gmail.com' ||
+    clean.split('@')[0]?.includes('mark');
+  if (isMark) {
+    return (
+      users.find((u: any) => {
+        const e = String(u?.email || '').toLowerCase();
+        return e === 'mark@davisgarnettsells.com' || e === 'msdavis118@gmail.com';
+      }) || null
+    );
+  }
+
+  const isRachael =
+    clean === 'rachael@davisgarnettsells.com' ||
+    clean === 'rachaellgarnett@gmail.com' ||
+    clean.split('@')[0]?.includes('rachael');
+  if (isRachael) {
+    return (
+      users.find((u: any) => {
+        const e = String(u?.email || '').toLowerCase();
+        return e === 'rachael@davisgarnettsells.com' || e === 'rachaellgarnett@gmail.com';
+      }) || null
+    );
+  }
+
+  return null;
+}
+
+/* ── Lofty Token Store ── */
+
+export interface LoftyTokenRecord {
+  access_token: string;
+  refresh_token?: string;
+  expires_in?: number;
+  timestamp: number;
+}
+
+export async function kv_getLoftyToken(): Promise<LoftyTokenRecord | null> {
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const val = await redis.get<LoftyTokenRecord>(KEYS.loftyToken);
+      if (val && val.access_token) return val;
+    } catch (err) {
+      console.error('Redis kv_getLoftyToken error:', err);
+    }
+  }
+  const seed = await readSeedJson<LoftyTokenRecord | null>('loftyToken.json', null);
+  return seed && seed.access_token ? seed : null;
+}
+
+export async function kv_setLoftyToken(record: LoftyTokenRecord): Promise<void> {
+  const redis = getRedis();
+  if (redis) {
+    await redis.set(KEYS.loftyToken, record);
+    return;
+  }
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'data', 'loftyToken.json');
+    await fs.writeFile(filePath, JSON.stringify(record, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Unable to write local loftyToken.json:', err);
+  }
+}
+
+export async function kv_deleteLoftyToken(): Promise<void> {
+  const redis = getRedis();
+  if (redis) {
+    try {
+      await redis.del(KEYS.loftyToken);
+      return;
+    } catch (err) {
+      console.error('Redis kv_deleteLoftyToken error:', err);
+    }
+  }
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'data', 'loftyToken.json');
+    await fs.unlink(filePath);
+  } catch {
+    // ignore if absent
+  }
+}
+
+/* ── Listing Folders Store ── */
+
+const DEFAULT_LISTING_FOLDERS = ['Website Featured', 'Website Normal'];
+
+export async function kv_getListingFolders(): Promise<string[]> {
+  return kvGet<string[]>(KEYS.listingFolders, 'listingFolders.json', DEFAULT_LISTING_FOLDERS);
+}
+
+export async function kv_setListingFolders(folders: string[]): Promise<void> {
+  return kvSet(KEYS.listingFolders, 'listingFolders.json', folders);
+}
+
+/* ── Office & Google Locations Store ── */
+
+export interface OfficeLocationRecord {
+  id: string;
+  title: string;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  phone: string;
+  hours?: string;
+  googleMapsUrl?: string;
+  googleReviewUrl?: string;
+  isPrimary?: boolean;
+}
+
+const DEFAULT_OFFICE_LOCATIONS: OfficeLocationRecord[] = [
+  {
+    id: 'carrollwood-hq',
+    title: 'Davis & Garnett · Align Right Realty Carrollwood',
+    street: '3903 Northdale Blvd Suite 115W',
+    city: 'Tampa',
+    state: 'FL',
+    zip: '33624',
+    phone: '727-808-3344',
+    hours: 'Mon–Sun 8:00 AM – 7:00 PM',
+    googleMapsUrl: 'https://maps.google.com/?q=3903+Northdale+Blvd+Suite+115W+Tampa+FL+33624',
+    googleReviewUrl: 'https://g.page/r/davisgarnettsells/review',
+    isPrimary: true,
+  },
+];
+
+export async function kv_getOfficeLocations(): Promise<OfficeLocationRecord[]> {
+  return kvGet<OfficeLocationRecord[]>(
+    KEYS.officeLocations,
+    'office_locations.json',
+    DEFAULT_OFFICE_LOCATIONS
+  );
+}
+
+export async function kv_setOfficeLocations(locations: OfficeLocationRecord[]): Promise<void> {
+  return kvSet(KEYS.officeLocations, 'office_locations.json', locations);
+}
+
+/* ── Brand Assets KV Store (for serverless uploads/folders) ── */
+
+export interface KvBrandAssetFile {
+  id: string;
+  name: string;
+  folder: string;
+  url: string;
+  size: number;
+  type: string;
+  createdAt: string;
+}
+
+export interface KvBrandAssetsStore {
+  folders: string[];
+  files: KvBrandAssetFile[];
+}
+
+export async function kv_getBrandAssets(): Promise<KvBrandAssetsStore> {
+  return kvGet<KvBrandAssetsStore>(KEYS.brandAssets, 'brand_assets.json', {
+    folders: [],
+    files: [],
+  });
+}
+
+export async function kv_setBrandAssets(store: KvBrandAssetsStore): Promise<void> {
+  return kvSet(KEYS.brandAssets, 'brand_assets.json', store);
+}
+
+/* ── Email Signature KV Store ── */
+
+export interface EmailSignatureRecord {
+  signature: string;
+  signatureData: any;
+  updatedAt?: string;
+}
+
+export async function kv_getEmailSignature(advisorKey: string): Promise<EmailSignatureRecord> {
+  const safeKey = advisorKey.replace(/[^a-zA-Z0-9_-]/g, '') || 'admin';
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const val = await redis.get<EmailSignatureRecord>(`${KEYS.signaturePrefix}${safeKey}`);
+      if (val && typeof val === 'object') return val;
+    } catch (err) {
+      console.error('Redis kv_getEmailSignature error:', err);
+    }
+  }
+  const store = await readSeedJson<Record<string, EmailSignatureRecord>>('signatures.json', {});
+  return store[safeKey] || { signature: '', signatureData: null };
+}
+
+export async function kv_setEmailSignature(
+  advisorKey: string,
+  record: EmailSignatureRecord
+): Promise<void> {
+  const safeKey = advisorKey.replace(/[^a-zA-Z0-9_-]/g, '') || 'admin';
+  const payload = { ...record, updatedAt: new Date().toISOString() };
+  const redis = getRedis();
+  if (redis) {
+    try {
+      await redis.set(`${KEYS.signaturePrefix}${safeKey}`, payload);
+      return;
+    } catch (err) {
+      console.error('Redis kv_setEmailSignature error:', err);
+    }
+  }
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'data', 'signatures.json');
+    const existing = await readSeedJson<Record<string, EmailSignatureRecord>>('signatures.json', {});
+    existing[safeKey] = payload;
+    await fs.writeFile(filePath, JSON.stringify(existing, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Unable to write local signatures.json:', err);
+  }
 }
 

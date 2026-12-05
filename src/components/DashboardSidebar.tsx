@@ -681,7 +681,7 @@ function DashboardSidebarInner() {
 
   return (
     <>
-      <header className="lg:hidden sticky top-0 z-40 w-full shrink-0 h-14 bg-white border-b border-gray-200 px-4 flex items-center justify-between shadow-xs">
+      <header className="lg:hidden sticky top-0 z-40 w-full shrink-0 h-14 bg-white border-b border-gray-200 px-4 flex items-center justify-between shadow-xs print:hidden">
         <Link href="/clickme" className="flex items-center gap-2.5 min-w-0">
           <img src="/clickme-life-logo-medium.png" alt="ClickMe" className="h-7 w-auto object-contain" />
           <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 truncate">
@@ -729,7 +729,7 @@ function DashboardSidebarInner() {
       )}
 
       <aside
-        className="hidden lg:flex flex-col shrink-0 bg-white border-r border-gray-200"
+        className="hidden lg:flex flex-col shrink-0 bg-white border-r border-gray-200 print:hidden"
         style={{
           width: isExpanded ? '244px' : '78px',
           boxShadow: '4px 0 15px rgba(0,0,0,0.02)',

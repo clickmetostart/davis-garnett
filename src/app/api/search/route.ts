@@ -94,6 +94,20 @@ export async function GET(req: Request) {
       }
     }
 
+    for (const qt of quickTodos) {
+      const qtHay = `${qt.title} ${qt.assignee}`.toLowerCase();
+      if (!q || qtHay.includes(q)) {
+        hits.push({
+          id: `qtodo-${qt.id}`,
+          group: 'To-Dos & Milestones',
+          title: qt.title,
+          subtitle: `Daily To-Do · ${qt.assignee}${qt.dueDate ? ` · Due ${qt.dueDate}` : ''}`,
+          badge: qt.completed ? 'Done' : 'Today',
+          href: '/clickme',
+        });
+      }
+    }
+
     for (const l of leads) {
       const name = `${l.firstName || ''} ${l.lastName || ''}`.trim() || l.email || 'Lead';
       const leadHay = `${name} ${l.email || ''} ${l.phone || ''} ${l.notes || ''} ${(l.labels || []).join(' ')}`.toLowerCase();
@@ -104,7 +118,7 @@ export async function GET(req: Request) {
           title: name,
           subtitle: `${l.phone || l.email || 'No contact info'}${l.status ? ` · ${l.status}` : ''}`,
           badge: Array.isArray(l.labels) && l.labels[0] ? String(l.labels[0]) : undefined,
-          href: `/clickme/crm?view=team`,
+          href: `/clickme/crm/${l.id}`,
         });
       }
     }
@@ -135,20 +149,6 @@ export async function GET(req: Request) {
             href: `/clickme/communications`,
           });
         }
-      }
-    }
-
-    for (const qt of quickTodos) {
-      const qtHay = `${qt.title} ${qt.assignee}`.toLowerCase();
-      if (!q || qtHay.includes(q)) {
-        hits.push({
-          id: `qtodo-${qt.id}`,
-          group: 'To-Dos & Milestones',
-          title: qt.title,
-          subtitle: `Daily To-Do · ${qt.assignee}${qt.dueDate ? ` · Due ${qt.dueDate}` : ''}`,
-          badge: qt.completed ? 'Done' : 'Today',
-          href: '/clickme',
-        });
       }
     }
 

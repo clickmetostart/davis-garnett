@@ -126,16 +126,16 @@ export default function OpenHouseKioskManager() {
           </div>
 
           {/* Printable Luxury Flyer Preview */}
-          <div className="rounded-2xl border-2 border-[#D4AF37] bg-[#0A1628] text-white p-8 text-center space-y-4">
-            <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#D4AF37]">
+          <div className="rounded-2xl border-2 border-[#D4AF37] bg-[#0A1628] text-white print:bg-white print:text-black print:border-black p-8 text-center space-y-4">
+            <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#D4AF37] print:text-gray-700">
               Davis &amp; Garnett · Align Right Realty Carrollwood
             </div>
             <h2 className="text-2xl font-serif font-bold">Welcome to Our Open House</h2>
-            <p className="text-sm text-white/80 font-medium">{displayTitle}</p>
-            <div className="inline-block bg-white p-3 rounded-2xl shadow-lg">
+            <p className="text-sm text-white/80 print:text-gray-800 font-medium">{displayTitle}</p>
+            <div className="inline-block bg-white p-3 rounded-2xl shadow-lg print:border print:border-gray-300">
               <img src={qrSrc} alt="Open House QR Code" className="w-48 h-48 mx-auto" />
             </div>
-            <p className="text-xs text-white/75 max-w-xs mx-auto">
+            <p className="text-xs text-white/75 print:text-gray-600 max-w-xs mx-auto">
               Point your phone camera at the QR code to sign in and get the property details &amp; pricing sheet sent right to your inbox.
             </p>
           </div>
@@ -172,12 +172,17 @@ export default function OpenHouseKioskManager() {
             </div>
           ) : (
             <div className="divide-y divide-gray-100">
-              {leads.slice(0, 15).map((l) => (
-                <div key={l.id} className="py-3 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-gray-900">
+              {leads.slice(0, 15).map((l) => {
+                const cleanPhone = String(l.phone || '').replace(/[^+\d]/g, '');
+                return (
+                <div key={l.id} className="py-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      href={`/clickme/crm/${l.id}`}
+                      className="text-sm font-bold text-gray-900 hover:text-[#9A7D3A]"
+                    >
                       {l.firstName} {l.lastName}
-                    </span>
+                    </Link>
                     <span className="text-[11px] text-gray-400">
                       {l.date ? new Date(l.date).toLocaleDateString() : ''}
                     </span>
@@ -186,8 +191,33 @@ export default function OpenHouseKioskManager() {
                     {l.phone} {l.email ? `· ${l.email}` : ''}
                   </div>
                   {l.notes && <div className="text-[11px] text-gray-500">{l.notes}</div>}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {cleanPhone && (
+                      <>
+                        <a
+                          href={`tel:${cleanPhone}`}
+                          className="px-2.5 py-1 rounded-md bg-gray-100 text-gray-800 text-[11px] font-bold"
+                        >
+                          Call
+                        </a>
+                        <a
+                          href={`sms:${cleanPhone}`}
+                          className="px-2.5 py-1 rounded-md bg-gray-900 text-white text-[11px] font-bold"
+                        >
+                          Text
+                        </a>
+                      </>
+                    )}
+                    <Link
+                      href={`/clickme/crm/${l.id}`}
+                      className="px-2.5 py-1 rounded-md bg-[#fdf8eb] text-[#9A7D3A] text-[11px] font-bold"
+                    >
+                      Open CRM Profile &rarr;
+                    </Link>
+                  </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

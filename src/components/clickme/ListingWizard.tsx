@@ -139,14 +139,23 @@ export default function ListingWizard({
           setLoadError('Listing not found.');
         } else {
           setCategory(found.category || 'Residential');
-          const paddedHighlights = [...(found.highlights || []), '', '', '', '', '', ''].slice(0, 6);
+          const existingHighlights = Array.isArray(found.highlights) ? [...found.highlights] : [];
+          while (existingHighlights.length < 6) existingHighlights.push('');
+          const anyFound = found as any;
           setFormData({
             ...found,
-            highlights: paddedHighlights,
+            highlights: existingHighlights,
             attachments: Array.isArray(found.attachments) ? found.attachments : [],
             propertyDescription: found.propertyDescription || found.description || '',
             streetAddress: found.streetAddress || found.address || '',
             askingPrice: found.askingPrice || found.price || '',
+            bedrooms: found.bedrooms || (anyFound.specs?.beds !== undefined ? String(anyFound.specs.beds) : ''),
+            bathrooms: found.bathrooms || (anyFound.specs?.baths !== undefined ? String(anyFound.specs.baths) : ''),
+            sqFt: found.sqFt || anyFound.specs?.sqft || '',
+            lotSize: found.lotSize || anyFound.specs?.lotSize || '',
+            yearBuilt: found.yearBuilt || (anyFound.specs?.yearBuilt !== undefined ? String(anyFound.specs.yearBuilt) : ''),
+            zoning: found.zoning || anyFound.specs?.zoning || '',
+            virtualTourUrl: anyFound.virtualTourUrl || anyFound.matterportUrl || '',
           });
           setPhotos(normalizeListingImages(found.images));
         }
@@ -332,10 +341,20 @@ export default function ListingWizard({
     setSaveError('');
     try {
       const nextStatus = overrideStatus || formData.status || 'Draft';
+      if (nextStatus === 'Active' && !String(formData.title || formData.streetAddress || '').trim()) {
+        setSaveError('Please add a Property Title or Street Address before publishing live.');
+        setIsSaving(false);
+        return;
+      }
+
       const resolvedSlug =
         slugifyListing(
           formData.slug || formData.title || formData.streetAddress || `listing-${Date.now()}`
         ) || `listing-${Date.now()}`;
+
+      const parsedBeds = formData.bedrooms ? Number(formData.bedrooms) : undefined;
+      const parsedBaths = formData.bathrooms ? Number(formData.bathrooms) : undefined;
+      const parsedYear = formData.yearBuilt ? Number(formData.yearBuilt) : undefined;
 
       const payload = {
         ...formData,
@@ -347,6 +366,18 @@ export default function ListingWizard({
         price: formData.askingPrice || formData.askingRent || formData.price || '',
         address: formData.streetAddress || formData.address || '',
         description: formData.propertyDescription || formData.description || '',
+        matterportUrl: (formData as any).virtualTourUrl || (formData as any).matterportUrl || '',
+        specs: {
+          ...((formData as any).specs || {}),
+          ...(parsedBeds !== undefined && !Number.isNaN(parsedBeds) ? { beds: parsedBeds } : {}),
+          ...(parsedBaths !== undefined && !Number.isNaN(parsedBaths) ? { baths: parsedBaths } : {}),
+          ...(formData.sqFt || formData.availableSpaceSqFt
+            ? { sqft: formData.sqFt || formData.availableSpaceSqFt }
+            : {}),
+          ...(formData.lotSize ? { lotSize: formData.lotSize } : {}),
+          ...(parsedYear !== undefined && !Number.isNaN(parsedYear) ? { yearBuilt: parsedYear } : {}),
+          ...(formData.zoning ? { zoning: formData.zoning } : {}),
+        },
       };
 
       const endpoint = mode === 'edit' && listingId ? `/api/listings/${listingId}` : '/api/listings';
@@ -404,7 +435,7 @@ export default function ListingWizard({
     slugifyListing(formData.slug || formData.title || formData.streetAddress || '') || 'untitled';
 
   return (
-    <div className="flex-1 bg-[#f9fafb] text-[#111827] h-screen flex flex-col font-sans">
+    <div className="flex-1 bg-[#f9fafb] text-[#111827] min-h-[calc(100vh-57px)] flex flex-col font-sans">
       <ListingImporterModal isOpen={showImporter} onClose={() => setShowImporter(false)} />
 
       {/* Header & Clickable Stepper */}

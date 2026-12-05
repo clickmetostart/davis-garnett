@@ -1,52 +1,38 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
-import { cookies } from 'next/headers';
-
-const USERS_FILE = path.join(process.cwd(), 'data/users.json');
+import { getAgentSession } from '@/lib/auth';
+import { kv_getEmailSignature, kv_setEmailSignature } from '@/lib/kv';
 
 export async function GET() {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
-    const fileContents = await fs.readFile(USERS_FILE, 'utf8');
-    const data = JSON.parse(fileContents);
-    const cookieStore = await cookies();
-    const userId = cookieStore.get('auth_token')?.value;
-    const user = data.users.find((u: any) => u.id === userId) || data.users[0];
-
-    return NextResponse.json({ 
-      signature: user?.emailSignature || '',
-      signatureData: user?.emailSignatureData || null 
+    const record = await kv_getEmailSignature(session.agentKey);
+    return NextResponse.json({
+      signature: record.signature || '',
+      signatureData: record.signatureData || null,
     });
   } catch (error: any) {
     console.error('Failed to get signature:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed' }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { signature, signatureData } = await request.json();
-
-    const fileContents = await fs.readFile(USERS_FILE, 'utf8');
-    const data = JSON.parse(fileContents);
-    
-    const cookieStore = await cookies();
-    const userId = cookieStore.get('auth_token')?.value;
-    const userIndex = data.users.findIndex((u: any) => u.id === userId);
-    
-    if (userIndex !== -1) {
-      data.users[userIndex].emailSignature = signature;
-      data.users[userIndex].emailSignatureData = signatureData;
-    } else {
-      data.users[0].emailSignature = signature;
-      data.users[0].emailSignatureData = signatureData;
-    }
-
-    await fs.writeFile(USERS_FILE, JSON.stringify(data, null, 2), 'utf8');
-
-    return NextResponse.json({ success: true, signature });
+    await kv_setEmailSignature(session.agentKey, {
+      signature: String(signature || ''),
+      signatureData: signatureData || null,
+    });
+    return NextResponse.json({ success: true, signature: String(signature || '') });
   } catch (error: any) {
     console.error('Failed to save signature:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed' }, { status: 500 });
   }
 }

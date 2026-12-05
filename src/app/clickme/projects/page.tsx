@@ -100,6 +100,13 @@ function ProjectsHubContent() {
     else setViewTab('grid');
   }, [searchParams]);
 
+  const closeNewModal = () => {
+    setShowNewModal(false);
+    if (searchParams.get('new') || searchParams.get('newFromLead') || searchParams.get('newFromListing')) {
+      router.replace('/clickme/projects');
+    }
+  };
+
   // Auto-open modal when arriving from ?new=1, ?newFromLead=, or ?newFromListing=
   useEffect(() => {
     const newParam = searchParams.get('new');
@@ -158,10 +165,15 @@ function ProjectsHubContent() {
     }
   };
 
+  const [createError, setCreateError] = useState('');
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !clientName.trim()) return;
+    if (!title.trim() || !clientName.trim()) {
+      setCreateError('Please enter a project title and client name.');
+      return;
+    }
     setCreating(true);
+    setCreateError('');
     try {
       const res = await fetch('/api/projects', {
         method: 'POST',
@@ -179,10 +191,14 @@ function ProjectsHubContent() {
           linkedListingId: linkedListingId || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.project?.id) {
         router.push(`/clickme/projects/${data.project.id}`);
+      } else {
+        setCreateError(data.error || 'Could not create project. Please try again.');
       }
+    } catch {
+      setCreateError('Network error creating project.');
     } finally {
       setCreating(false);
     }
@@ -323,7 +339,7 @@ function ProjectsHubContent() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block mb-1">
-            ClickMe Native Basecamp Workspaces
+            Davis &amp; Garnett Client Workspaces
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
             Projects &amp; To-Do Lists
@@ -334,36 +350,6 @@ function ProjectsHubContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex bg-white border border-gray-200 rounded-xl p-1">
-            <button
-              type="button"
-              onClick={() => router.push('/clickme/projects')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                viewTab === 'grid' ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              All Client Projects
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push('/clickme/projects?view=todos')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                viewTab === 'todos' ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              All To-Do Lists
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push('/clickme/projects?view=rollcall')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                viewTab === 'rollcall' ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              Weekly Client Check-In
-            </button>
-          </div>
-
           <button
             type="button"
             onClick={() => setShowNewModal(true)}
@@ -705,9 +691,9 @@ function ProjectsHubContent() {
         <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
           <div className="px-6 py-4 bg-[#111111] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold">Friday VIP Roll Call</h2>
+              <h2 className="text-base font-bold">Weekly Client Check-In</h2>
               <p className="text-xs text-white/70">
-                Spend 15 minutes every Friday posting quick client-visible updates straight to active Client Portals.
+                Post quick client-visible updates straight to active Client Portals in seconds.
               </p>
             </div>
             <span className="text-xs font-bold text-[#D4AF37]">
@@ -759,15 +745,21 @@ function ProjectsHubContent() {
                       </div>
                     </div>
 
-                    <div className="flex-1 flex items-center gap-2">
+                    <div className="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2">
                       <input
                         type="text"
                         value={rollCallDrafts[proj.id] || ''}
                         onChange={(e) =>
                           setRollCallDrafts((prev) => ({ ...prev, [proj.id]: e.target.value }))
                         }
-                        placeholder="Quick Friday update to share on their Client Portal..."
-                        className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:bg-white"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && rollCallDrafts[proj.id]?.trim()) {
+                            e.preventDefault();
+                            postQuickRollCallUpdate(proj);
+                          }
+                        }}
+                        placeholder="Quick update to share on their Client Portal..."
+                        className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:bg-white"
                       />
                       <button
                         type="button"

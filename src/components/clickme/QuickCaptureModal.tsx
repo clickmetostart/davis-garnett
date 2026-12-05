@@ -12,6 +12,7 @@ import {
   Lock,
 } from 'lucide-react';
 import type { ProjectSummary } from '@/types/projects';
+import { getLocalIsoDate } from '@/lib/dateLocal';
 
 const GENERAL_TODO_KEY = '__general__';
 
@@ -22,6 +23,7 @@ export default function QuickCaptureModal() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [savedToast, setSavedToast] = useState('');
 
   // Quick To-Do state (defaults to General / Today To-Do List so it works even with 0 projects)
   const [projectId, setProjectId] = useState<string>(GENERAL_TODO_KEY);
@@ -35,9 +37,9 @@ export default function QuickCaptureModal() {
 
   // Quick Calendar Event state
   const [evTitle, setEvTitle] = useState('');
-  const [evDate, setEvDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [evTime, setEvTime] = useState('10:00 AM');
-  const [evCategory, setEvCategory] = useState<'Showing' | 'Open House' | 'Meeting' | 'Reminder'>('Showing');
+  const [evDate, setEvDate] = useState(() => getLocalIsoDate());
+  const [evTime, setEvTime] = useState('10:00');
+  const [evCategory, setEvCategory] = useState<'Showing' | 'Open House' | 'Meeting' | 'Inspection' | 'Closing' | 'Reminder'>('Showing');
 
   // Quick New Lead state
   const [firstName, setFirstName] = useState('');
@@ -53,12 +55,19 @@ export default function QuickCaptureModal() {
         projectId?: string;
       }>;
       if (custom.detail?.tab) setTab(custom.detail.tab);
-      if (custom.detail?.projectId) setProjectId(custom.detail.projectId);
+      setProjectId(custom.detail?.projectId || GENERAL_TODO_KEY);
       setFeedback('');
       setIsOpen(true);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
     window.addEventListener('clickme:open-quick-add', onOpen);
-    return () => window.removeEventListener('clickme:open-quick-add', onOpen);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('clickme:open-quick-add', onOpen);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   useEffect(() => {
@@ -74,7 +83,19 @@ export default function QuickCaptureModal() {
       .catch(console.error);
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    if (!savedToast) return null;
+    return (
+      <div className="fixed bottom-4 right-4 z-[130] bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg">
+        {savedToast}
+      </div>
+    );
+  }
+
+  const showSaved = (msg: string) => {
+    setSavedToast(msg);
+    setTimeout(() => setSavedToast(''), 2500);
+  };
 
   const isGeneralTodo = projectId === GENERAL_TODO_KEY;
 
@@ -108,7 +129,7 @@ export default function QuickCaptureModal() {
             body: JSON.stringify({
               action: 'add_todo',
               title: todoTitle.trim(),
-              assignee: todoAssignee === 'both' ? 'mark' : todoAssignee,
+              assignee: todoAssignee === 'both' ? 'unassigned' : todoAssignee,
               dueDate: todoDueDate || undefined,
               visibleToClient: todoVisible,
               clientCanCheck: todoVisible && todoAssignee === 'client',
@@ -120,6 +141,7 @@ export default function QuickCaptureModal() {
         setTodoDueDate('');
         setTodoVisible(false);
         setIsOpen(false);
+        showSaved('To-Do saved ✓');
         window.dispatchEvent(new Event('clickme:data-updated'));
         router.refresh();
       } else if (tab === 'call') {
@@ -140,6 +162,7 @@ export default function QuickCaptureModal() {
         if (!res.ok) throw new Error('Failed to log note');
         setCallNote('');
         setIsOpen(false);
+        showSaved('Call note saved ✓');
         window.dispatchEvent(new Event('clickme:data-updated'));
         router.refresh();
       } else if (tab === 'calendar') {
@@ -162,6 +185,7 @@ export default function QuickCaptureModal() {
         if (!res.ok) throw new Error('Failed to save event');
         setEvTitle('');
         setIsOpen(false);
+        showSaved('Event added to calendar ✓');
         window.dispatchEvent(new Event('clickme:data-updated'));
         router.refresh();
       } else {
@@ -170,14 +194,19 @@ export default function QuickCaptureModal() {
           setSaving(false);
           return;
         }
+        const fullName = `${firstName.trim()} ${lastName.trim()}`.trim() || email.trim() || phone.trim();
         const res = await fetch('/api/leads', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            name: fullName,
             firstName: firstName.trim(),
             lastName: lastName.trim(),
             phone: phone.trim(),
             email: email.trim(),
+            status: 'New',
+            interest: 'Quick Capture',
+            assignedAdvisor: 'both',
             notes: leadNotes.trim(),
             isShared: true,
             source: 'Quick Capture',
@@ -190,6 +219,7 @@ export default function QuickCaptureModal() {
         setEmail('');
         setLeadNotes('');
         setIsOpen(false);
+        showSaved('Contact added to CRM ✓');
         window.dispatchEvent(new Event('clickme:data-updated'));
         router.refresh();
       }
@@ -206,7 +236,7 @@ export default function QuickCaptureModal() {
       onClick={() => setIsOpen(false)}
     >
       <div
-        className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-gray-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 bg-[#111111] text-white flex items-center justify-between">
@@ -354,7 +384,7 @@ export default function QuickCaptureModal() {
                   autoFocus
                 />
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">
                     Date
@@ -371,10 +401,9 @@ export default function QuickCaptureModal() {
                     Time
                   </label>
                   <input
-                    type="text"
+                    type="time"
                     value={evTime}
                     onChange={(e) => setEvTime(e.target.value)}
-                    placeholder="10:00 AM"
                     className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm"
                   />
                 </div>
@@ -390,6 +419,8 @@ export default function QuickCaptureModal() {
                     <option value="Showing">Showing</option>
                     <option value="Open House">Open House</option>
                     <option value="Meeting">Meeting</option>
+                    <option value="Inspection">Inspection</option>
+                    <option value="Closing">Closing</option>
                     <option value="Reminder">Reminder</option>
                   </select>
                 </div>

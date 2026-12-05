@@ -758,7 +758,7 @@ export default function AssetsLibrary() {
                    </div>
                 )}
               </div>
-              <div className="p-4 flex-1 flex flex-col justify-between gap-2">
+              <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
                 <div>
                   <p className="font-semibold text-sm truncate" title={asset.name}>{asset.name}</p>
                   <div className="flex justify-between items-center mt-1 text-xs text-gray-500 uppercase font-bold tracking-wider">
@@ -766,6 +766,59 @@ export default function AssetsLibrary() {
                     <span>{formatSize(asset.size)}</span>
                   </div>
                 </div>
+                {/* Touch-friendly always-visible actions */}
+                {!asset.isDirectory ? (
+                  <div
+                    className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-100"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(asset.url, asset.id)}
+                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-800 inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      {copiedId === asset.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedId === asset.id ? 'Copied' : 'Copy'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(asset.url, asset.name)}
+                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 inline-flex items-center justify-center"
+                      title="Download"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMovingAsset(asset.name)}
+                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 inline-flex items-center justify-center"
+                      title="Move"
+                    >
+                      <FolderInput className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(asset.name)}
+                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold inline-flex items-center justify-center"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className="flex justify-end pt-2 border-t border-gray-100"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(asset.name)}
+                      className="min-h-[36px] px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete Folder
+                    </button>
+                  </div>
+                )}
                 {!asset.isDirectory && isImage(asset.type) && asset.url && (
                   <Link
                     href={`/clickme/marketing?tab=writer&image=${encodeURIComponent(asset.url)}`}

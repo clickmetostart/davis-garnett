@@ -77,6 +77,14 @@ const nextConfig: NextConfig = {
         destination: "/commercial/get-started",
         permanent: true,
       },
+      { source: "/clickme/analytics", destination: "/clickme", permanent: true },
+      { source: "/clickme/reputation", destination: "/clickme/locations", permanent: true },
+      { source: "/clickme/setup", destination: "/clickme", permanent: true },
+      { source: "/clickme/content", destination: "/clickme/marketing?tab=writer", permanent: true },
+      { source: "/clickme/scheduler", destination: "/clickme/schedule", permanent: true },
+      { source: "/clickme/social", destination: "/clickme/marketing?tab=social", permanent: true },
+      { source: "/clickme/security", destination: "/clickme/settings", permanent: true },
+      { source: "/clickme/storage", destination: "/clickme/assets?source=drive", permanent: true },
     ];
   },
 };

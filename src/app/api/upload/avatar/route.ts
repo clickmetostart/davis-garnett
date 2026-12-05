@@ -1,27 +1,14 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import fs from 'fs';
-import path from 'path';
+import { getAgentSession } from '@/lib/auth';
+import { kv_saveMedia } from '@/lib/kv';
 
 export async function POST(request: Request) {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
-    // 1. Verify user is authenticated
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get('mock_session_v4');
-
-    if (!sessionCookie || !sessionCookie.value) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    let userId = 'user';
-    try {
-      const sessionData = JSON.parse(Buffer.from(sessionCookie.value, 'base64').toString('utf-8'));
-      userId = sessionData.email ? sessionData.email.split('@')[0] : 'user';
-    } catch (e) {
-      // Keep default userId
-    }
-
-    // 2. Parse form data
     const formData = await request.formData();
     const file = formData.get('file') as File;
 
@@ -30,25 +17,19 @@ export async function POST(request: Request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    
-    // 3. Ensure upload directory exists
-    const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'avatars');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
+    const safePrefix = session.agentKey || 'user';
+    const mediaId = `avatar_${safePrefix}_${Date.now()}`;
 
-    // 4. Create safe filename and save
-    const fileExtension = path.extname(file.name) || '.png';
-    const filename = `${userId}_${Date.now()}${fileExtension}`;
-    const filePath = path.join(uploadDir, filename);
+    await kv_saveMedia({
+      id: mediaId,
+      mimeType: file.type || 'image/png',
+      base64: buffer.toString('base64'),
+      filename: file.name || 'avatar.png',
+      source: 'upload',
+      createdAt: new Date().toISOString(),
+    });
 
-    fs.writeFileSync(filePath, buffer);
-
-    // 5. Return the public URL
-    const publicUrl = `/uploads/avatars/${filename}`;
-
-    return NextResponse.json({ success: true, url: publicUrl });
-
+    return NextResponse.json({ success: true, url: `/api/media/${mediaId}` });
   } catch (error) {
     console.error('Avatar upload error:', error);
     return NextResponse.json({ error: 'Failed to upload avatar' }, { status: 500 });

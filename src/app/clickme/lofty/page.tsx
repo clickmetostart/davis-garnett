@@ -60,16 +60,49 @@ export default function LoftyIdxModulePage() {
         body: JSON.stringify({ apiKey: apiKeyInput.trim() }),
       });
       if (res.ok) {
-        setAuthStatus('Connected! Token saved cleanly.');
+        const d = await res.json().catch(() => ({}));
+        setAuthStatus(
+          d.verified
+            ? 'Connected & verified with Lofty!'
+            : 'Saved API key! (Test connection below once Lofty key is active.)'
+        );
         setApiKeyInput('');
         refreshStatus();
       } else {
-        const err = await res.json();
-        setAuthStatus(err.error || 'Failed to connect.');
+        const err = await res.json().catch(() => ({}));
+        setAuthStatus(`Error: ${err.error || 'Failed to connect.'}`);
       }
     } catch {
-      setAuthStatus('Connection error.');
+      setAuthStatus('Error: Connection failed.');
     }
+  };
+
+  const testLoftyConnection = async () => {
+    setAuthStatus('Testing Lofty API connection...');
+    try {
+      const res = await fetch('/api/lofty/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'test' }),
+      });
+      const d = await res.json().catch(() => ({}));
+      setAuthStatus(
+        res.ok ? d.message || 'Verified!' : `Error: ${d.error || d.message || 'Test failed.'}`
+      );
+    } catch {
+      setAuthStatus('Error: Could not test Lofty.');
+    }
+  };
+
+  const disconnectLofty = async () => {
+    await fetch('/api/lofty/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'disconnect' }),
+    });
+    setAuthStatus('');
+    setLoftyListings([]);
+    refreshStatus();
   };
 
   const pullLoftyListings = async () => {
@@ -112,12 +145,10 @@ export default function LoftyIdxModulePage() {
     setSavingIdx(true);
     setIdxSavedMsg('');
     try {
-      const current = await fetch('/api/settings').then((r) => r.json()).catch(() => ({}));
       const res = await fetch('/api/settings', {
-        method: 'POST',
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...current,
           loftyIdx: {
             mapUrl: idxMapUrl.trim(),
             notes: idxNotes.trim(),
@@ -125,7 +156,8 @@ export default function LoftyIdxModulePage() {
           },
         }),
       });
-      if (res.ok) setIdxSavedMsg('Saved Lofty IDX settings.');
+      if (res.ok) setIdxSavedMsg('Saved Lofty IDX settings ✓');
+      else setIdxSavedMsg('Error: Could not save IDX settings.');
     } finally {
       setSavingIdx(false);
     }
@@ -142,7 +174,7 @@ export default function LoftyIdxModulePage() {
             Lofty &amp; IDX Integration
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            All of your Lofty &amp; IDX code is 100% intact right here in its own dedicated module — connect anytime to sync MLS / office listings without interfering with ClickMe.
+            Connect your Lofty account to pull Align Right &amp; MLS listings straight into your website inventory in one tap.
           </p>
         </div>
 
@@ -180,17 +212,33 @@ export default function LoftyIdxModulePage() {
           )}
           <div>
             <div className="text-sm font-bold">
-              {connected
-                ? 'Lofty API Token Connected'
-                : 'Lofty Integration Armed & Ready (Nothing Was Disconnected)'}
+              {connected ? 'Lofty API Key Connected' : 'Lofty Ready to Connect'}
             </div>
             <div className="text-xs opacity-80">
               {connected && tokenSavedAt
-                ? `Token saved on ${new Date(tokenSavedAt).toLocaleString()}. Ready to pull office or MLS listings below.`
-                : 'All Lofty API routes (/api/lofty/auth & /api/lofty/listings) and public MLS hooks are active. Paste your Lofty key below whenever you want to pull listings.'}
+                ? `Saved on ${new Date(tokenSavedAt).toLocaleString()}. Ready to pull office or MLS listings below.`
+                : 'Paste your Lofty API key below whenever you want to pull Align Right & MLS listings.'}
             </div>
           </div>
         </div>
+        {connected && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={testLoftyConnection}
+              className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
+            >
+              Test Connection
+            </button>
+            <button
+              type="button"
+              onClick={disconnectLofty}
+              className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100 cursor-pointer"
+            >
+              Disconnect
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

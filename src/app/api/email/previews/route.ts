@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getAgentSession } from '@/lib/auth';
 import { INQUIRY_CATEGORIES, InquiryCategoryKey } from '@/lib/inquiries';
 import {
   buildAdminInquiryEmail,
@@ -62,6 +63,10 @@ const SAMPLE_BY_CATEGORY: Record<
 };
 
 export async function GET(req: Request) {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const { searchParams } = new URL(req.url);
   const tier = searchParams.get('advisor') || 'team'; // 'team' | 'mark' | 'rachael'
 

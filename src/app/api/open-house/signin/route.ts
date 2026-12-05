@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { kv_getLeads, kv_setLeads } from '@/lib/kv';
+import { kv_getLeads, kv_getListings, kv_setLeads } from '@/lib/kv';
 import { escapeHtml, resolveTeamRecipients, sendEmail, wrapDavisGarnettEmail } from '@/lib/mail';
 import { PORTAL_CONFIG } from '@/lib/portalConfig';
 import { syncLeadToGoogleContacts } from '@/lib/googleWorkspace';
@@ -10,6 +10,7 @@ export async function POST(req: Request) {
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim();
     const phone = String(body.phone || '').trim();
+    const listingSlug = String(body.listingSlug || '').trim();
     const propertyAddress = String(body.propertyAddress || body.listingTitle || 'Open House Property').trim();
     const workingWithAgent = String(body.workingWithAgent || 'No');
     const timeline = String(body.timeline || 'Exploring / 3–6 Months');
@@ -56,16 +57,26 @@ export async function POST(req: Request) {
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       const mark = PORTAL_CONFIG.advisors.find((a) => a.key === 'mark')!;
       const rachael = PORTAL_CONFIG.advisors.find((a) => a.key === 'rachael')!;
+      const allListings = await kv_getListings().catch(() => []);
+      const matchedListing = listingSlug
+        ? allListings.find((l: any) => l.slug === listingSlug || String(l.id) === listingSlug)
+        : null;
+      const listingUrl = matchedListing?.slug
+        ? `${PORTAL_CONFIG.siteUrl}/listings/${matchedListing.slug}`
+        : PORTAL_CONFIG.siteUrl;
+      const listingPrice =
+        matchedListing?.price || matchedListing?.askingPrice || matchedListing?.askingRent || '';
+
       const clientHtml = wrapDavisGarnettEmail({
         heading: `Thanks for Visiting ${escapeHtml(propertyAddress)}!`,
         subheading: 'Davis & Garnett Real Estate Advisors',
         bodyHtml: `
           <p style="margin:0 0 14px 0;">Hi ${escapeHtml(firstName)},</p>
-          <p style="margin:0 0 14px 0;">Thank you for signing in at our open house for <strong>${escapeHtml(propertyAddress)}</strong>! If you would like floor plans, neighborhood comps, or to schedule a private second tour, just reply to this email or call/text us anytime.</p>
+          <p style="margin:0 0 14px 0;">Thank you for signing in at our open house for <strong>${escapeHtml(propertyAddress)}</strong>${listingPrice ? ` (${escapeHtml(String(listingPrice))})` : ''}! You can view the full property details, photos, and info sheet anytime using the button below.</p>
           <p style="margin:0;"><strong>Mark Davis:</strong> ${escapeHtml(mark.phone)}<br/><strong>Rachael Garnett:</strong> ${escapeHtml(rachael.phone)}</p>
         `,
-        ctaLabel: 'Browse Active Listings',
-        ctaUrl: PORTAL_CONFIG.siteUrl,
+        ctaLabel: matchedListing ? 'View Property Details & Pricing' : 'Browse Active Listings',
+        ctaUrl: listingUrl,
       });
       await sendEmail({
         to: email,
@@ -89,7 +100,7 @@ export async function POST(req: Request) {
         ${notes ? `<p style="margin:12px 0 0 0;"><strong>Notes:</strong> ${escapeHtml(notes)}</p>` : ''}
       `,
       ctaLabel: 'View Lead in CRM →',
-      ctaUrl: `${PORTAL_CONFIG.siteUrl}/clickme/crm?view=team`,
+      ctaUrl: `${PORTAL_CONFIG.siteUrl}/clickme/crm/${newLead.id}`,
     });
     await sendEmail({
       to: routing.to,

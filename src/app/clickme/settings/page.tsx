@@ -1,953 +1,548 @@
-"use client";
+'use client';
 
-import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useWalkthrough } from '@/components/clickme/WalkthroughProvider';
-import LinktreeProfile from '@/components/LinktreeProfile';
-import { Smartphone, Tablet, Monitor } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Save,
+  Sparkles,
+  ExternalLink,
+  Copy,
+  Check,
+  Plus,
+  Trash2,
+  User,
+  Link2,
+  Home,
+  Palette,
+  RefreshCw,
+} from 'lucide-react';
 
-function ProfileSettingsContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { startWalkthrough, nextStep, isActive } = useWalkthrough();
+export default function ProfileSettingsPage() {
+  const [user, setUser] = useState<any>(null);
+  const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  const [passwordMessage, setPasswordMessage] = useState('');
-  
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const logoInputRef = useRef<HTMLInputElement>(null);
-  const coverInputRef = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<'info' | 'links' | 'featured' | 'style'>('info');
+  const [toast, setToast] = useState('');
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [generatingBio, setGeneratingBio] = useState(false);
 
-  const [user, setUser] = useState({
-    id: '',
-    firstName: '',
-    lastName: '',
-    email: '',
-    role: '',
-    companyName: '',
-    title: '',
-    phone: '',
-    address: '',
-    shortBio: '',
-    longBio: '',
-    avatarUrl: '',
-    logoUrl: '',
-    companyWebsite: '',
-    street: '',
-    street2: '',
-    city: '',
-    state: '',
-    zip: '',
-    socialLinks: { facebook: '', instagram: '', linkedin: '', googleBusiness: '', zillow: '', redfin: '', mls: '', broker: '' },
-    customLinks: [] as {platform: string; url: string; icon?: string}[],
-    featuredListings: [] as string[],
-    reviews: [] as {author: string; text: string; rating: number}[],
-    themeColor: '#111827',
-    coverImageUrl: ''
-  });
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3000);
+  };
 
-  const [allListings, setAllListings] = useState<any[]>([]);
-  const [previewMode, setPreviewMode] = useState<'desktop' | 'tablet' | 'mobile'>('mobile');
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/auth/me').then((r) => r.json()).catch(() => ({})),
+      fetch('/api/listings').then((r) => r.json()).catch(() => []),
+    ])
+      .then(([meData, listData]) => {
+        if (meData?.user) setUser(meData.user);
+        if (Array.isArray(listData)) setListings(listData);
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
-  const [generatingAI, setGeneratingAI] = useState(false);
+  const updateUser = (patch: Record<string, any>) => {
+    setUser((prev: any) => ({ ...(prev || {}), ...patch }));
+  };
+
+  const handleSave = async () => {
+    if (!user || saving) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/users', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: user.id, updates: user }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setUser((prev: any) => ({ ...prev, ...updated }));
+        showToast('Profile & Linktree saved ✓');
+      } else {
+        const d = await res.json().catch(() => ({}));
+        showToast(d.error || 'Could not save profile');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpload = async (field: 'avatar' | 'logo' | 'coverImage', file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/upload/avatar', { method: 'POST', body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.url) {
+      updateUser({ [field]: data.url });
+      await fetch('/api/users', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: user?.id, updates: { [field]: data.url } }),
+      });
+      showToast('Photo uploaded & saved ✓');
+    } else {
+      showToast('Photo upload failed');
+    }
+  };
 
   const handleGenerateBio = async () => {
-    if (!user.firstName || !user.lastName) {
-      alert('Please enter at least a First and Last Name to generate a bio.');
-      return;
-    }
-    setGeneratingAI(true);
+    if (!user || generatingBio) return;
+    setGeneratingBio(true);
     try {
       const res = await fetch('/api/ai/assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'agent_bio',
-          firstName: user.firstName,
-          lastName: user.lastName,
-          title: user.title,
-          companyName: user.companyName,
+          name: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
+          role: user.role || 'REALTOR® · Advisor',
+          city: user.city || 'Tampa',
         }),
       });
-      const data = await res.json();
-      if (res.ok && data.shortBio && data.longBio) {
-        setUser((prev) => ({
-          ...prev,
-          shortBio: data.shortBio,
-          longBio: data.longBio,
-        }));
-      }
-    } catch (e) {
-      console.error('Failed to generate bio:', e);
-    } finally {
-      setGeneratingAI(false);
-    }
-  };
-
-  const [passwordData, setPasswordData] = useState({
-    newPassword: '',
-    confirmPassword: ''
-  });
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [userRes, listingsRes] = await Promise.all([
-          fetch('/api/auth/me'),
-          fetch('/api/listings')
-        ]);
-        
-        if (userRes.ok) {
-          const userData = await userRes.json();
-          setUser(prev => ({
-            ...prev,
-            ...userData.user,
-            socialLinks: userData.user.socialLinks || prev.socialLinks,
-            customLinks: userData.user.customLinks || prev.customLinks,
-            featuredListings: userData.user.featuredListings || prev.featuredListings,
-            reviews: userData.user.reviews || prev.reviews,
-          }));
-        }
-
-        if (listingsRes.ok) {
-          const listingsData = await listingsRes.json();
-          setAllListings(listingsData);
-        }
-      } catch (err) {
-        console.error('Failed to fetch data', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
-
-  useEffect(() => {
-    if (searchParams.get('walkthrough') === 'true') {
-      startWalkthrough('profileSetup', [
-        {
-          targetId: 'btn-upload-avatar',
-          title: 'Profile Avatar',
-          content: 'Upload a professional headshot to personalize your dashboard and public facing profiles.',
-          position: 'right',
-          actionRequired: false
-        },
-        {
-          targetId: 'btn-upload-logo',
-          title: 'Company Logo',
-          content: 'Add your company logo for branding.',
-          position: 'right',
-          actionRequired: false
-        },
-        {
-          targetId: 'input-first-name',
-          title: 'Enter Your First Name',
-          content: 'Let\'s start by setting up your public profile. Enter your First Name.',
-          position: 'right',
-          actionRequired: false
-        },
-        {
-          targetId: 'input-last-name',
-          title: 'Enter Your Last Name',
-          content: 'Enter your Last Name.',
-          position: 'right',
-          actionRequired: false
-        },
-        {
-          targetId: 'input-company',
-          title: 'Your Company',
-          content: 'What company do you work for?',
-          position: 'right',
-          actionRequired: false
-        },
-        {
-          targetId: 'input-title',
-          title: 'Add Your Title',
-          content: 'What is your job title? (e.g. Branch Manager, Loan Officer)',
-          position: 'right',
-          actionRequired: false
-        },
-        {
-          targetId: 'input-email',
-          title: 'Contact Email',
-          content: 'Enter the email you want clients to reach you at.',
-          position: 'right',
-          actionRequired: false
-        },
-        {
-          targetId: 'input-phone',
-          title: 'Phone Number',
-          content: 'Enter your direct phone line.',
-          position: 'right',
-          actionRequired: false
-        },
-        {
-          targetId: 'input-street',
-          title: 'Office Address',
-          content: 'Add your physical office address so clients know where you are located. It will display on your digital business card.',
-          position: 'top',
-          actionRequired: false
-        },
-        {
-          targetId: 'btn-auto-generate-bio',
-          title: 'Generate Bio',
-          content: 'Click this button to have our AI instantly write a professional biography for you based on your details.',
-          position: 'left',
-          actionRequired: false
-        },
-        {
-          targetId: 'btn-save-profile',
-          title: 'Save Profile',
-          content: 'Click Save Profile to finalize your setup. This completes your Profile onboarding!',
-          position: 'top',
-          actionRequired: false
-        }
-      ], () => {
-        router.push('/clickme');
-      });
-    }
-  }, [searchParams]);
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setMessage('');
-
-    try {
-      const res = await fetch('/api/users', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: user.id,
-          updates: {
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.email,
-            companyName: user.companyName,
-            title: user.title,
-            phone: user.phone,
-            address: user.address,
-            shortBio: user.shortBio,
-            longBio: user.longBio,
-            avatarUrl: user.avatarUrl,
-            logoUrl: user.logoUrl,
-            companyWebsite: user.companyWebsite,
-            street: user.street,
-            street2: user.street2,
-            city: user.city,
-            state: user.state,
-            zip: user.zip,
-            socialLinks: user.socialLinks,
-            customLinks: user.customLinks,
-            featuredListings: user.featuredListings,
-            reviews: user.reviews,
-            themeColor: user.themeColor,
-            coverImageUrl: user.coverImageUrl
-          }
-        })
-      });
-
-      if (res.ok) {
-        setMessage('Profile updated successfully.');
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.text) {
+        updateUser({ bio: data.text });
+        showToast('AI Bio drafted ✓');
       } else {
-        setMessage('Failed to update profile.');
+        showToast('Could not draft bio right now');
       }
-    } catch (err) {
-      console.error(err);
-      setMessage('An error occurred while saving.');
     } finally {
-      setSaving(false);
-      setTimeout(() => setMessage(''), 3000);
-      if (isActive) nextStep();
-    }
-  };
-
-  const handlePasswordSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setPasswordMessage('Passwords do not match.');
-      return;
-    }
-    
-    setSaving(true);
-    try {
-      const res = await fetch('/api/users', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: user.id,
-          updates: { password: passwordData.newPassword }
-        })
-      });
-      if (res.ok) {
-        setPasswordMessage('Password updated securely.');
-        setPasswordData({ newPassword: '', confirmPassword: '' });
-      } else {
-        setPasswordMessage('Failed to update password.');
-      }
-    } catch (err) {
-      setPasswordMessage('Error saving password.');
-    } finally {
-      setSaving(false);
-      setTimeout(() => setPasswordMessage(''), 3000);
-    }
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, field: 'avatarUrl' | 'logoUrl' | 'coverImageUrl') => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setSaving(true);
-    const formData = new FormData();
-    formData.append('file', file);
-
-    try {
-      const res = await fetch('/api/upload/avatar', {
-        method: 'POST',
-        body: formData
-      });
-      if (res.ok) {
-        const data = await res.json();
-        
-        await fetch('/api/users', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: user.id,
-            updates: { [field]: data.url }
-          })
-        });
-
-        setUser({ ...user, [field]: data.url });
-        setMessage(`${field === 'avatarUrl' ? 'Avatar' : field === 'logoUrl' ? 'Logo' : 'Cover'} uploaded successfully!`);
-      } else {
-        setMessage(`Failed to upload ${field === 'avatarUrl' ? 'Avatar' : field === 'logoUrl' ? 'Logo' : 'Cover'}.`);
-      }
-    } catch (error) {
-      setMessage('Upload error.');
-    } finally {
-      setSaving(false);
-      setTimeout(() => setMessage(''), 3000);
-    }
-  };
-
-  const handleRemoveFile = async (field: 'avatarUrl' | 'logoUrl' | 'coverImageUrl') => {
-    if(!user[field]) return;
-    setSaving(true);
-    try {
-      await fetch('/api/users', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: user.id, updates: { [field]: '' } })
-      });
-      setUser({ ...user, [field]: '' });
-    } catch(err) {
-      console.error(err);
-    } finally {
-      setSaving(false);
+      setGeneratingBio(false);
     }
   };
 
   if (loading) {
     return (
-      <div style={{ flex: 1, backgroundColor: '#f9fafb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <p style={{ color: '#6b7280', fontWeight: 600 }}>Loading Profile...</p>
+      <div className="p-8 text-center text-sm text-gray-500">
+        <RefreshCw className="w-5 h-5 animate-spin text-[#D4AF37] mx-auto mb-2" />
+        Loading your profile...
       </div>
     );
   }
 
+  if (!user) {
+    return (
+      <div className="p-8 text-center text-sm text-gray-500">
+        Please sign in to manage your profile.
+      </div>
+    );
+  }
+
+  const slug = `${(user.firstName || 'advisor').toLowerCase()}-${(
+    user.lastName || 'links'
+  ).toLowerCase()}-links`;
+  const publicUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/${slug}`
+      : `https://www.davisgarnettsells.com/${slug}`;
+
   return (
-    <div style={{ flex: 1, backgroundColor: '#f9fafb', color: '#111827', fontFamily: "'Inter', sans-serif", overflowY: 'auto' }}>
-      <div style={{ padding: '3rem 4rem', maxWidth: '1400px', margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 400px', gap: '3rem' }}>
-        
-        {/* LEFT COLUMN: FORM */}
-        <div>
-          <header style={{ marginBottom: '3rem' }}>
-            <h1 style={{ fontSize: '2.5rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: '#111827' }}>Profile / Linktree</h1>
-            <p style={{ color: '#4b5563', margin: 0 }}>Manage your personal details, contact information, and security credentials.</p>
-          </header>
-
-          <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '3rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', marginBottom: '2rem' }}>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', marginBottom: '3rem', paddingBottom: '2rem', borderBottom: '1px solid #e5e7eb' }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 800, color: '#111827', marginBottom: '1rem' }}>Profile Avatar</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                  <div style={{ width: '80px', height: '80px', borderRadius: '50%', backgroundColor: '#e6fffa', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: '#319795', fontSize: '2rem', border: '3px solid #4fd1c5', overflow: 'hidden', flexShrink: 0 }}>
-                    {user.avatarUrl ? (
-                      <img src={user.avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                      `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`
-                    )}
-                  </div>
-                  <div>
-                    <input type="file" accept="image/*" ref={fileInputRef} style={{ display: 'none' }} onChange={(e) => handleFileUpload(e, 'avatarUrl')} />
-                    <button id="btn-upload-avatar" disabled={saving} type="button" onClick={() => fileInputRef.current?.click()} style={{ background: '#ffffff', color: '#111827', border: '1px solid #d1d5db', padding: '0.5rem 1rem', borderRadius: '8px', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', marginRight: '1rem', transition: 'all 0.2s', fontSize: '0.85rem' }}>
-                      Upload Image
-                    </button>
-                    {user.avatarUrl && (
-                      <button disabled={saving} type="button" onClick={() => handleRemoveFile('avatarUrl')} style={{ background: 'transparent', color: '#ef4444', border: 'none', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', fontSize: '0.85rem' }}>Remove</button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ width: '1px', height: '100px', background: '#e5e7eb' }}></div>
-
-              <div style={{ flex: 1 }}>
-                <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 800, color: '#111827', marginBottom: '1rem' }}>Company Logo</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                  <div style={{ width: '120px', height: '60px', borderRadius: '8px', backgroundColor: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px dashed #d1d5db', overflow: 'hidden', flexShrink: 0 }}>
-                    {user.logoUrl ? (
-                      <img src={user.logoUrl} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                    ) : (
-                      <span style={{ fontSize: '0.75rem', color: '#9ca3af', fontWeight: 600 }}>No Logo</span>
-                    )}
-                  </div>
-                  <div>
-                    <input type="file" accept="image/*" ref={logoInputRef} style={{ display: 'none' }} onChange={(e) => handleFileUpload(e, 'logoUrl')} />
-                    <button id="btn-upload-logo" disabled={saving} type="button" onClick={() => logoInputRef.current?.click()} style={{ background: '#ffffff', color: '#111827', border: '1px solid #d1d5db', padding: '0.5rem 1rem', borderRadius: '8px', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', transition: 'all 0.2s', fontSize: '0.85rem', marginBottom: user.logoUrl ? '0.5rem' : 0, display: 'block' }}>
-                      Upload Logo
-                    </button>
-                    {user.logoUrl && (
-                      <button disabled={saving} type="button" onClick={() => handleRemoveFile('logoUrl')} style={{ background: 'transparent', color: '#ef4444', border: 'none', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', fontSize: '0.85rem' }}>Remove</button>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div style={{ width: '1px', height: '100px', background: '#e5e7eb' }}></div>
-
-              <div style={{ flex: 1 }}>
-                <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 800, color: '#111827', marginBottom: '1rem' }}>Cover Background</label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                    <div style={{ width: '120px', height: '60px', borderRadius: '8px', backgroundColor: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px dashed #d1d5db', overflow: 'hidden', flexShrink: 0 }}>
-                      {user.coverImageUrl ? (
-                        <img src={user.coverImageUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        <div style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${user.themeColor || '#111827'} 0%, #000000 100%)` }}></div>
-                      )}
-                    </div>
-                    <div>
-                      <input type="file" accept="image/*" ref={coverInputRef} style={{ display: 'none' }} onChange={(e) => handleFileUpload(e, 'coverImageUrl')} />
-                      <button id="btn-upload-cover" disabled={saving} type="button" onClick={() => coverInputRef.current?.click()} style={{ background: '#ffffff', color: '#111827', border: '1px solid #d1d5db', padding: '0.5rem 1rem', borderRadius: '8px', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', transition: 'all 0.2s', fontSize: '0.85rem', marginBottom: user.coverImageUrl ? '0.5rem' : 0, display: 'block' }}>
-                        Upload Image
-                      </button>
-                      {user.coverImageUrl && (
-                        <button disabled={saving} type="button" onClick={() => handleRemoveFile('coverImageUrl')} style={{ background: 'transparent', color: '#ef4444', border: 'none', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', fontSize: '0.85rem' }}>Remove</button>
-                      )}
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.3rem' }}>Or choose a gradient color</label>
-                    <input 
-                      type="color" 
-                      value={user.themeColor || '#111827'} 
-                      onChange={(e) => setUser({...user, themeColor: e.target.value})}
-                      style={{ width: '40px', height: '40px', padding: '0', border: 'none', borderRadius: '8px', cursor: 'pointer', outline: 'none' }} 
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>First Name</label>
-                  <input id="input-first-name" required type="text" value={user.firstName} onChange={(e) => setUser({...user, firstName: e.target.value})} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Last Name</label>
-                  <input id="input-last-name" required type="text" value={user.lastName} onChange={(e) => setUser({...user, lastName: e.target.value})} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Company Name (Optional)</label>
-                  <input id="input-company" type="text" value={user.companyName || ''} onChange={(e) => setUser({...user, companyName: e.target.value})} placeholder="e.g. ClickMe Template" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Job Title (Optional)</label>
-                  <input id="input-title" type="text" value={user.title || ''} onChange={(e) => setUser({...user, title: e.target.value})} placeholder="e.g. Branch Manager" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Email Address</label>
-                  <input id="input-email" required type="email" value={user.email} onChange={(e) => setUser({...user, email: e.target.value})} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Phone Number (Optional)</label>
-                  <input id="input-phone" type="tel" value={user.phone || ''} onChange={(e) => setUser({...user, phone: e.target.value})} placeholder="(555) 123-4567" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Company Website (Optional)</label>
-                  <input id="input-website" type="url" value={user.companyWebsite || ''} onChange={(e) => setUser({...user, companyWebsite: e.target.value})} placeholder="https://ClickMehomeloans.com" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                </div>
-              </div>
-
-              <div style={{ marginTop: '1.5rem' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Office Address (Optional)</label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                  <input id="input-street" type="text" value={user.street || ''} onChange={(e) => setUser({...user, street: e.target.value})} placeholder="Street Address" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                  <input type="text" value={user.street2 || ''} onChange={(e) => setUser({...user, street2: e.target.value})} placeholder="Apt, Suite, Bldg (Optional)" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0.8rem' }}>
-                    <input type="text" value={user.city || ''} onChange={(e) => setUser({...user, city: e.target.value})} placeholder="City" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                    <input type="text" value={user.state || ''} onChange={(e) => setUser({...user, state: e.target.value})} placeholder="State" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                    <input type="text" value={user.zip || ''} onChange={(e) => setUser({...user, zip: e.target.value})} placeholder="ZIP" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Social & Custom Links */}
-              <div style={{ borderTop: '1px solid #e5e7eb', marginTop: '1rem', paddingTop: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 800, color: '#111827' }}>Social & Custom Links</label>
-                    <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '0.25rem 0 0 0' }}>Add your LinkedIn, Digital Business Card, Facebook, etc.</p>
-                  </div>
-                </div>
-
-                {/* Real Estate Profiles */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Zillow Profile</label>
-                    <input 
-                      type="url" 
-                      value={user.socialLinks?.zillow || ''} 
-                      onChange={(e) => setUser({...user, socialLinks: {...user.socialLinks, zillow: e.target.value}})} 
-                      placeholder="https://zillow.com/profile/..." 
-                      style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Redfin Profile</label>
-                    <input 
-                      type="url" 
-                      value={user.socialLinks?.redfin || ''} 
-                      onChange={(e) => setUser({...user, socialLinks: {...user.socialLinks, redfin: e.target.value}})} 
-                      placeholder="https://redfin.com/real-estate-agents/..." 
-                      style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>MLS Agent Page</label>
-                    <input 
-                      type="url" 
-                      value={user.socialLinks?.mls || ''} 
-                      onChange={(e) => setUser({...user, socialLinks: {...user.socialLinks, mls: e.target.value}})} 
-                      placeholder="https://..." 
-                      style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Brokerage Profile Page</label>
-                    <input 
-                      type="url" 
-                      value={user.socialLinks?.broker || ''} 
-                      onChange={(e) => setUser({...user, socialLinks: {...user.socialLinks, broker: e.target.value}})} 
-                      placeholder="https://..." 
-                      style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                    />
-                  </div>
-                </div>
-
-                <div style={{ height: '1px', background: '#e5e7eb', margin: '1rem 0 1.5rem 0' }}></div>
-
-                {/* Standard Social Links */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Facebook URL</label>
-                    <input 
-                      type="url" 
-                      value={user.socialLinks?.facebook || ''} 
-                      onChange={(e) => setUser({...user, socialLinks: {...user.socialLinks, facebook: e.target.value}})} 
-                      placeholder="https://facebook.com/..." 
-                      style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Instagram URL</label>
-                    <input 
-                      type="url" 
-                      value={user.socialLinks?.instagram || ''} 
-                      onChange={(e) => setUser({...user, socialLinks: {...user.socialLinks, instagram: e.target.value}})} 
-                      placeholder="https://instagram.com/..." 
-                      style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>LinkedIn URL</label>
-                    <input 
-                      type="url" 
-                      value={user.socialLinks?.linkedin || ''} 
-                      onChange={(e) => setUser({...user, socialLinks: {...user.socialLinks, linkedin: e.target.value}})} 
-                      placeholder="https://linkedin.com/in/..." 
-                      style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Google Business URL</label>
-                    <input 
-                      type="url" 
-                      value={user.socialLinks?.googleBusiness || ''} 
-                      onChange={(e) => setUser({...user, socialLinks: {...user.socialLinks, googleBusiness: e.target.value}})} 
-                      placeholder="https://g.page/..." 
-                      style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: '#374151' }}>Custom Links</label>
-                  <button 
-                    type="button"
-                    onClick={() => setUser({...user, customLinks: [...(user.customLinks || []), { platform: '', url: '', icon: 'external' }]})}
-                    style={{ background: '#f3f4f6', color: '#111827', border: '1px solid #d1d5db', padding: '0.4rem 0.8rem', borderRadius: '6px', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    Add Link
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  {(!user.customLinks || user.customLinks.length === 0) && (
-                    <div style={{ background: '#f9fafb', border: '1px dashed #d1d5db', borderRadius: '8px', padding: '1.5rem', textAlign: 'center', color: '#6b7280', fontSize: '0.85rem' }}>
-                      No custom links added yet. Click "Add Link" to get started.
-                    </div>
-                  )}
-                  {(user.customLinks || []).map((link, idx) => (
-                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'auto 1fr 2fr auto', gap: '0.5rem', alignItems: 'start' }}>
-                      <div>
-                        <select
-                          value={link.icon || 'external'}
-                          onChange={(e) => {
-                            const newLinks = [...user.customLinks];
-                            newLinks[idx].icon = e.target.value;
-                            setUser({...user, customLinks: newLinks});
-                          }}
-                          style={{ padding: '0.7rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem' }}
-                        >
-                          <option value="external">↗️ Link</option>
-                          <option value="globe">🌐 Web</option>
-                        </select>
-                      </div>
-                      <div>
-                        <input 
-                          type="text" 
-                          placeholder="Name (e.g. My Zillow)" 
-                          value={link.platform} 
-                          onChange={(e) => {
-                            const newLinks = [...user.customLinks];
-                            newLinks[idx].platform = e.target.value;
-                            setUser({...user, customLinks: newLinks});
-                          }}
-                          style={{ width: '100%', padding: '0.7rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                        />
-                      </div>
-                      <div>
-                        <input 
-                          type="url" 
-                          placeholder="https://..." 
-                          value={link.url} 
-                          onChange={(e) => {
-                            const newLinks = [...user.customLinks];
-                            newLinks[idx].url = e.target.value;
-                            setUser({...user, customLinks: newLinks});
-                          }}
-                          style={{ width: '100%', padding: '0.7rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.9rem' }} 
-                        />
-                      </div>
-                      <button 
-                        type="button" 
-                        onClick={() => {
-                          const newLinks = [...user.customLinks];
-                          newLinks.splice(idx, 1);
-                          setUser({...user, customLinks: newLinks});
-                        }}
-                        style={{ background: 'transparent', border: 'none', color: '#ef4444', padding: '0.7rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ borderTop: '1px solid #e5e7eb', marginTop: '1rem', paddingTop: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 800, color: '#111827' }}>Professional Bio</label>
-                  <button 
-                    id="btn-auto-generate-bio"
-                    type="button"
-                    onClick={() => {
-                      handleGenerateBio();
-                      if (isActive) nextStep();
-                    }}
-                    disabled={generatingAI}
-                    style={{ background: 'linear-gradient(to right, #4fd1c5, #319795)', color: '#fff', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', fontWeight: 700, cursor: generatingAI ? 'not-allowed' : 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(79, 209, 197, 0.3)' }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v4"></path><path d="M12 18v4"></path><path d="M4.93 4.93l2.83 2.83"></path><path d="M16.24 16.24l2.83 2.83"></path><path d="M2 12h4"></path><path d="M18 12h4"></path><path d="M4.93 19.07l2.83-2.83"></path><path d="M16.24 7.76l2.83-2.83"></path></svg>
-                    {generatingAI ? 'Generating...' : 'Auto-Generate with AI'}
-                  </button>
-                </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.5rem' }}>Short Bio (1-2 sentences)</label>
-                    <textarea value={user.shortBio || ''} onChange={(e) => setUser({...user, shortBio: e.target.value})} rows={2} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.95rem', fontFamily: 'inherit', resize: 'vertical' }} />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.5rem' }}>Long Bio (Full paragraph)</label>
-                    <textarea value={user.longBio || ''} onChange={(e) => setUser({...user, longBio: e.target.value})} rows={5} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '0.95rem', fontFamily: 'inherit', resize: 'vertical' }} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Featured Listings */}
-              <div style={{ borderTop: '1px solid #e5e7eb', marginTop: '1rem', paddingTop: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 800, color: '#111827' }}>Featured Listings</label>
-                    <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '0.25rem 0 0 0' }}>Select properties to feature on your digital business card.</p>
-                  </div>
-                </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', maxHeight: '300px', overflowY: 'auto', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '1rem' }}>
-                  {allListings.length === 0 ? (
-                    <p style={{ color: '#6b7280', fontSize: '0.85rem', textAlign: 'center' }}>No listings available.</p>
-                  ) : (
-                    allListings.map(listing => (
-                      <label key={listing.id} style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', cursor: 'pointer', padding: '0.5rem', background: '#fff', border: '1px solid #e5e7eb', borderRadius: '6px' }}>
-                        <input 
-                          type="checkbox"
-                          checked={(user.featuredListings || []).includes(listing.id)}
-                          onChange={(e) => {
-                            const newFeatured = e.target.checked 
-                              ? [...(user.featuredListings || []), listing.id]
-                              : (user.featuredListings || []).filter(id => id !== listing.id);
-                            setUser({...user, featuredListings: newFeatured});
-                          }}
-                          style={{ width: '18px', height: '18px' }}
-                        />
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#111827' }}>{listing.title}</div>
-                          <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{listing.address?.city} • ${listing.price?.toLocaleString()}</div>
-                        </div>
-                      </label>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Reviews */}
-              <div style={{ borderTop: '1px solid #e5e7eb', marginTop: '1rem', paddingTop: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 800, color: '#111827' }}>Client Reviews</label>
-                    <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '0.25rem 0 0 0' }}>Manually add client testimonials to display on your profile.</p>
-                  </div>
-                  <button 
-                    type="button"
-                    onClick={() => setUser({...user, reviews: [...(user.reviews || []), { author: '', text: '', rating: 5 }]})}
-                    style={{ background: '#f3f4f6', color: '#111827', border: '1px solid #d1d5db', padding: '0.4rem 0.8rem', borderRadius: '6px', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    Add Review
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  {(!user.reviews || user.reviews.length === 0) && (
-                    <div style={{ background: '#f9fafb', border: '1px dashed #d1d5db', borderRadius: '8px', padding: '1.5rem', textAlign: 'center', color: '#6b7280', fontSize: '0.85rem' }}>
-                      No reviews added yet.
-                    </div>
-                  )}
-                  {(user.reviews || []).map((review, idx) => (
-                    <div key={idx} style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '1rem', position: 'relative' }}>
-                      <button 
-                        type="button" 
-                        onClick={() => {
-                          const newReviews = [...user.reviews];
-                          newReviews.splice(idx, 1);
-                          setUser({...user, reviews: newReviews});
-                        }}
-                        style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', background: '#fee2e2', color: '#ef4444', border: 'none', padding: '0.3rem', borderRadius: '4px', cursor: 'pointer' }}
-                        title="Delete Review"
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                      </button>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#374151', marginBottom: '0.3rem' }}>Client Name</label>
-                          <input 
-                            type="text" 
-                            value={review.author} 
-                            onChange={(e) => {
-                              const newReviews = [...user.reviews];
-                              newReviews[idx].author = e.target.value;
-                              setUser({...user, reviews: newReviews});
-                            }}
-                            style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', background: '#fff', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem' }} 
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#374151', marginBottom: '0.3rem' }}>Rating</label>
-                          <select 
-                            value={review.rating} 
-                            onChange={(e) => {
-                              const newReviews = [...user.reviews];
-                              newReviews[idx].rating = parseInt(e.target.value);
-                              setUser({...user, reviews: newReviews});
-                            }}
-                            style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', background: '#fff', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem' }}
-                          >
-                            <option value={5}>5 Stars</option>
-                            <option value={4}>4 Stars</option>
-                            <option value={3}>3 Stars</option>
-                            <option value={2}>2 Stars</option>
-                            <option value={1}>1 Star</option>
-                          </select>
-                        </div>
-                      </div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#374151', marginBottom: '0.3rem' }}>Review Text</label>
-                        <textarea 
-                          value={review.text} 
-                          onChange={(e) => {
-                            const newReviews = [...user.reviews];
-                            newReviews[idx].text = e.target.value;
-                            setUser({...user, reviews: newReviews});
-                          }}
-                          rows={3} 
-                          style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', background: '#fff', border: '1px solid #d1d5db', outline: 'none', fontSize: '0.9rem', resize: 'vertical' }} 
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ marginTop: '1rem', paddingTop: '1.5rem', borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ color: message.includes('success') ? '#10b981' : '#ef4444', fontWeight: 600, fontSize: '0.9rem' }}>
-                  {message}
-                </div>
-                <button id="btn-save-profile" disabled={saving} type="submit" style={{ background: '#4fd1c5', color: '#fff', border: 'none', padding: '0.8rem 2rem', borderRadius: '8px', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', boxShadow: '0 4px 6px -1px rgba(79, 209, 197, 0.3)', transition: 'all 0.2s', opacity: saving ? 0.7 : 1 }}>
-                  {saving ? 'Saving...' : 'Save Profile'}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* Security / Password Update Section */}
-          <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '3rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: '#111827' }}>Security</h2>
-            <p style={{ color: '#6b7280', margin: '0 0 2rem 0', fontSize: '0.95rem' }}>Update your password to keep your account secure.</p>
-
-            <form onSubmit={handlePasswordSave} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', alignItems: 'end' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>New Password</label>
-                <input required type="password" value={passwordData.newPassword} onChange={e => setPasswordData({...passwordData, newPassword: e.target.value})} placeholder="••••••••••••" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>Confirm Password</label>
-                <input required type="password" value={passwordData.confirmPassword} onChange={e => setPasswordData({...passwordData, confirmPassword: e.target.value})} placeholder="••••••••••••" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '8px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#111827', outline: 'none', fontSize: '1rem' }} />
-              </div>
-              <div style={{ gridColumn: 'span 2', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' }}>
-                 <div style={{ color: passwordMessage.includes('securely') ? '#10b981' : '#ef4444', fontWeight: 600, fontSize: '0.9rem' }}>
-                  {passwordMessage}
-                </div>
-                <button disabled={saving} type="submit" style={{ background: '#111827', color: '#fff', border: 'none', padding: '0.8rem 2rem', borderRadius: '8px', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', transition: 'all 0.2s', opacity: saving ? 0.7 : 1 }}>
-                  Update Password
-                </button>
-              </div>
-            </form>
-          </div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-5">
+      {toast && (
+        <div className="fixed bottom-4 right-4 z-50 bg-[#111111] text-[#D4AF37] text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg">
+          {toast}
         </div>
+      )}
 
-        {/* RIGHT COLUMN: LIVE PREVIEW CARD */}
-        <div style={{ position: 'sticky', top: '3rem', alignSelf: 'start' }}>
-          <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#111827', margin: 0, textTransform: 'uppercase', letterSpacing: '1px' }}>Live Preview</h3>
-              <a href={`/${user.firstName?.toLowerCase()}-${user.lastName?.toLowerCase()}-links`} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.75rem', color: '#2563eb', textDecoration: 'underline' }}>View Public Page ↗</a>
-            </div>
-            
-            {/* Device Toggles */}
-            <div style={{ display: 'flex', background: '#f3f4f6', padding: '0.2rem', borderRadius: '8px', gap: '0.2rem' }}>
-              <button 
-                type="button"
-                onClick={() => setPreviewMode('mobile')}
-                style={{ padding: '0.4rem', borderRadius: '6px', background: previewMode === 'mobile' ? '#fff' : 'transparent', color: previewMode === 'mobile' ? '#111827' : '#6b7280', border: 'none', boxShadow: previewMode === 'mobile' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', cursor: 'pointer', transition: 'all 0.2s' }}
-                title="Mobile View"
-              >
-                <Smartphone size={16} />
-              </button>
-              <button 
-                type="button"
-                onClick={() => setPreviewMode('tablet')}
-                style={{ padding: '0.4rem', borderRadius: '6px', background: previewMode === 'tablet' ? '#fff' : 'transparent', color: previewMode === 'tablet' ? '#111827' : '#6b7280', border: 'none', boxShadow: previewMode === 'tablet' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', cursor: 'pointer', transition: 'all 0.2s' }}
-                title="Tablet View"
-              >
-                <Tablet size={16} />
-              </button>
-              <button 
-                type="button"
-                onClick={() => setPreviewMode('desktop')}
-                style={{ padding: '0.4rem', borderRadius: '6px', background: previewMode === 'desktop' ? '#fff' : 'transparent', color: previewMode === 'desktop' ? '#111827' : '#6b7280', border: 'none', boxShadow: previewMode === 'desktop' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', cursor: 'pointer', transition: 'all 0.2s' }}
-                title="Desktop View"
-              >
-                <Monitor size={16} />
-              </button>
-            </div>
+      {/* Top Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
+            Profile &amp; Linktree Card
+          </h1>
+          <p className="text-xs text-gray-500">
+            Edit your public bio, direct contact buttons, featured listings, and shareable link.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              await navigator.clipboard?.writeText(publicUrl).catch(() => {});
+              setCopiedUrl(true);
+              setTimeout(() => setCopiedUrl(false), 2000);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-bold text-gray-700 hover:bg-gray-50 cursor-pointer"
+          >
+            {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedUrl ? 'Copied' : 'Copy Link'}
+          </button>
+          <a
+            href={`/${slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-bold text-gray-700 hover:bg-gray-50"
+          >
+            Preview Card <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleSave}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#D4AF37] text-xs font-bold hover:bg-gray-800 disabled:opacity-50 cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
+
+      {/* 4 Clean Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {[
+          { id: 'info', label: '1. Photo & Info', icon: User },
+          { id: 'links', label: '2. My Links', icon: Link2 },
+          { id: 'featured', label: '3. Featured Homes & Reviews', icon: Home },
+          { id: 'style', label: '4. Style & QR', icon: Palette },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id as any)}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#111111] text-[#D4AF37] border-[#111111]'
+                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" /> {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: PHOTO & INFO */}
+      {tab === 'info' && (
+        <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-5 border-b border-gray-100">
+            {[
+              { field: 'avatar' as const, label: 'Profile Photo' },
+              { field: 'logo' as const, label: 'Brokerage / Team Logo' },
+              { field: 'coverImage' as const, label: 'Cover Banner' },
+            ].map((img) => (
+              <div key={img.field} className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+                <div className="text-xs font-bold text-gray-700">{img.label}</div>
+                {user[img.field] && (
+                  <img
+                    src={user[img.field]}
+                    alt={img.label}
+                    className="h-20 w-full object-cover rounded-lg bg-white border border-gray-200"
+                  />
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleUpload(img.field, f);
+                  }}
+                  className="block w-full text-xs text-gray-500"
+                />
+              </div>
+            ))}
           </div>
-          
-          <div style={{ 
-            display: 'flex', 
-            justifyContent: 'center', 
-            background: '#e5e7eb', 
-            padding: previewMode === 'desktop' ? '0' : '1rem', 
-            borderRadius: previewMode === 'desktop' ? '12px' : '24px',
-            transition: 'all 0.3s ease',
-            height: previewMode === 'desktop' ? '600px' : 'auto'
-          }}>
-            <div style={{ 
-              width: previewMode === 'mobile' ? '375px' : previewMode === 'tablet' ? '500px' : '100%', 
-              height: previewMode === 'desktop' ? '100%' : '800px', 
-              background: '#ffffff', 
-              borderRadius: previewMode === 'desktop' ? '12px' : '36px', 
-              overflowY: 'auto', 
-              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', 
-              border: previewMode === 'desktop' ? '1px solid #d1d5db' : '8px solid #1f2937',
-              transition: 'all 0.3s ease'
-            }}>
-              <LinktreeProfile 
-                user={user} 
-                featuredListingsData={allListings.filter(l => (user.featuredListings || []).includes(l.id))} 
-                previewMode={previewMode as any}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">First Name</label>
+              <input
+                type="text"
+                value={user.firstName || ''}
+                onChange={(e) => updateUser({ firstName: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">Last Name</label>
+              <input
+                type="text"
+                value={user.lastName || ''}
+                onChange={(e) => updateUser({ lastName: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">Title / Tagline</label>
+              <input
+                type="text"
+                value={user.title || ''}
+                onChange={(e) => updateUser({ title: e.target.value })}
+                placeholder="REALTOR® · Commercial & Residential Advisor"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">Phone</label>
+              <input
+                type="tel"
+                value={user.phone || ''}
+                onChange={(e) => updateUser({ phone: e.target.value })}
+                placeholder="727-808-3344"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">Public Email</label>
+              <input
+                type="email"
+                value={user.publicEmail || user.email || ''}
+                onChange={(e) => updateUser({ publicEmail: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">Website</label>
+              <input
+                type="url"
+                value={user.website || 'https://www.davisgarnettsells.com'}
+                onChange={(e) => updateUser({ website: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold text-gray-600">About Me / Bio</label>
+                <button
+                  type="button"
+                  disabled={generatingBio}
+                  onClick={handleGenerateBio}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#fdf8eb] text-[#9A7D3A] text-xs font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {generatingBio ? 'Writing...' : 'Write Bio with AI'}
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                value={user.bio || ''}
+                onChange={(e) => updateUser({ bio: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
               />
             </div>
           </div>
         </div>
+      )}
 
-      </div>
+      {/* TAB 2: CUSTOM LINKS */}
+      {tab === 'links' && (
+        <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-gray-900">Your Linktree Buttons</h2>
+            <button
+              type="button"
+              onClick={() =>
+                updateUser({
+                  customLinks: [
+                    ...(user.customLinks || []),
+                    { label: 'New Link', url: 'https://www.davisgarnettsells.com' },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Button
+            </button>
+          </div>
+          {(user.customLinks || []).length === 0 ? (
+            <p className="text-xs text-gray-500">No custom buttons added yet.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {(user.customLinks || []).map((lnk: any, idx: number) => (
+                <div
+                  key={idx}
+                  className="flex flex-col sm:flex-row gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200"
+                >
+                  <input
+                    type="text"
+                    placeholder="Button Label"
+                    value={lnk.label || ''}
+                    onChange={(e) => {
+                      const next = [...(user.customLinks || [])];
+                      next[idx] = { ...next[idx], label: e.target.value };
+                      updateUser({ customLinks: next });
+                    }}
+                    className="sm:w-1/3 px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
+                  />
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={lnk.url || ''}
+                    onChange={(e) => {
+                      const next = [...(user.customLinks || [])];
+                      next[idx] = { ...next[idx], url: e.target.value };
+                      updateUser({ customLinks: next });
+                    }}
+                    className="flex-1 px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = [...(user.customLinks || [])];
+                      next.splice(idx, 1);
+                      updateUser({ customLinks: next });
+                    }}
+                    className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 self-end sm:self-center cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: FEATURED LISTINGS & REVIEWS */}
+      {tab === 'featured' && (
+        <div className="space-y-5">
+          <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-3">
+            <h2 className="text-sm font-extrabold text-gray-900">
+              Featured Listings on Your Linktree
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {listings.map((l) => {
+                const selected = (user.featuredListings || []).includes(l.id);
+                return (
+                  <label
+                    key={l.id}
+                    className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${
+                      selected
+                        ? 'bg-[#fdf8eb] border-[#D4AF37]'
+                        : 'bg-white border-gray-200 hover:bg-gray-50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      onChange={(e) => {
+                        const cur = user.featuredListings || [];
+                        updateUser({
+                          featuredListings: e.target.checked
+                            ? [...cur, l.id]
+                            : cur.filter((id: string) => id !== l.id),
+                        });
+                      }}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-gray-900 truncate">
+                        {l.title || l.streetAddress}
+                      </div>
+                      <div className="text-[11px] text-gray-500">
+                        {l.city || 'Tampa Bay'} &middot;{' '}
+                        {l.price || l.askingPrice || l.askingRent || 'Unpriced'}
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-gray-900">Client Reviews</h2>
+              <button
+                type="button"
+                onClick={() =>
+                  updateUser({
+                    reviews: [
+                      ...(user.reviews || []),
+                      { author: 'Happy Client', rating: 5, text: '' },
+                    ],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#111111] text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Review
+              </button>
+            </div>
+            {(user.reviews || []).map((rev: any, idx: number) => (
+              <div
+                key={idx}
+                className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-2"
+              >
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Client Name"
+                    value={rev.author || ''}
+                    onChange={(e) => {
+                      const next = [...(user.reviews || [])];
+                      next[idx] = { ...next[idx], author: e.target.value };
+                      updateUser({ reviews: next });
+                    }}
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = [...(user.reviews || [])];
+                      next.splice(idx, 1);
+                      updateUser({ reviews: next });
+                    }}
+                    className="text-rose-600 p-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="Client quote..."
+                  value={rev.text || ''}
+                  onChange={(e) => {
+                    const next = [...(user.reviews || [])];
+                    next[idx] = { ...next[idx], text: e.target.value };
+                    updateUser({ reviews: next });
+                  }}
+                  className="w-full px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: STYLE & QR CODE */}
+      {tab === 'style' && (
+        <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+          <div className="space-y-4">
+            <h2 className="text-sm font-extrabold text-gray-900">Card Accent Color</h2>
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                value={user.themeColor || '#D4AF37'}
+                onChange={(e) => updateUser({ themeColor: e.target.value })}
+                className="w-12 h-10 rounded-lg border border-gray-200 cursor-pointer"
+              />
+              <span className="text-xs font-mono text-gray-600">
+                {user.themeColor || '#D4AF37'}
+              </span>
+            </div>
+            <p className="text-xs text-gray-500">
+              Share your personal QR code on open house flyers, business cards, or right from your phone.
+            </p>
+          </div>
+          <div className="p-5 rounded-2xl bg-[#0A1628] text-white text-center space-y-3">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">
+              Scan to Connect
+            </div>
+            <div className="inline-block bg-white p-3 rounded-xl">
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+                  publicUrl
+                )}`}
+                alt="Linktree QR Code"
+                className="w-36 h-36"
+              />
+            </div>
+            <div className="text-[11px] text-white/75 truncate">{publicUrl}</div>
+          </div>
+        </div>
+      )}
     </div>
-  );
-}
-
-export default function ProfileSettings() {
-  return (
-    <Suspense fallback={<div style={{ padding: '4rem', textAlign: 'center', color: '#6b7280' }}>Loading Profile...</div>}>
-      <ProfileSettingsContent />
-    </Suspense>
   );
 }

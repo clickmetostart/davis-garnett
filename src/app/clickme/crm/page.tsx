@@ -88,14 +88,15 @@ function NetworkCRMContent() {
   const [newLabelColor, setNewLabelColor] = useState('#319795');
 
   const [isRoutingMenuOpen, setIsRoutingMenuOpen] = useState(false);
+  const [showToolsMenu, setShowToolsMenu] = useState(false);
   const [formRouting, setFormRouting] = useState<Record<string, string[]>>({
-    Purchase: [],
-    Refinance: [],
-    'Pre-Approval': [],
-    Coaching: [],
-    'Strategic Partnership': [],
-    Question: [],
-    'Apply Now Flow': [],
+    'Commercial / Mixed-Use': [],
+    'Showing Request': [],
+    'Buying or Selling Consultation': [],
+    'Developments Info': [],
+    'Land & Acreage': [],
+    'Strategic Partner': [],
+    'General Question': [],
   });
 
   const [isGoogleSyncOpen, setIsGoogleSyncOpen] = useState(false);
@@ -136,7 +137,7 @@ function NetworkCRMContent() {
     fetch('/api/auth/me')
       .then((res) => res.json())
       .then((data) => {
-        if (data.authenticated && data.user) setUser(data.user);
+        if (data.user) setUser(data.user);
       })
       .catch(() => {});
 
@@ -498,39 +499,74 @@ function NetworkCRMContent() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setGoogleSyncMsg('');
-              setGoogleSyncNeedsReconnect(false);
-              setIsGoogleSyncOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold hover:bg-amber-100"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Google Sync</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsRoutingMenuOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Routing</span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowToolsMenu((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" /> Tools &amp; Sync &#9662;
+            </button>
+            {showToolsMenu && (
+              <div
+                onClick={() => setShowToolsMenu(false)}
+                className="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-40 space-y-1 text-xs font-semibold text-slate-700"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGoogleSyncMsg('');
+                    setGoogleSyncNeedsReconnect(false);
+                    setIsGoogleSyncOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-amber-50 text-amber-900 text-left"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Google Workspace Sync
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRoutingMenuOpen(true)}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-50 text-left"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" /> Website Form Routing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => csvInputRef.current?.click()}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-50 text-left"
+                >
+                  <Upload className="w-3.5 h-3.5" /> Import CSV Contacts
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-50 text-left"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </button>
+              </div>
+            )}
+          </div>
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleCsvUpload}
+            className="hidden"
+          />
           <button
             id="btn-add-lead"
             type="button"
             onClick={() => setIsAddingLead(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#319795] text-white text-xs font-bold hover:bg-[#2c8583]"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#319795] text-white text-xs font-bold hover:bg-[#2c8583] cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Lead
+            <Plus className="w-4 h-4" /> Add Contact
           </button>
         </div>
       </div>
 
       <div className="space-y-4">
-          {/* Compact Top Controls Bar */}
+          {/* Clean Search & Filter Bar */}
           <section className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-3">
             <div className="flex flex-col md:flex-row md:items-center gap-3">
               {/* Search */}
@@ -547,31 +583,6 @@ function NetworkCRMContent() {
 
               {/* Filters & View Toggles */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('my_crm')}
-                    className={`px-2.5 py-1.5 rounded-lg ${
-                      viewMode === 'my_crm'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    My CRM
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('team_crm')}
-                    className={`px-2.5 py-1.5 rounded-lg ${
-                      viewMode === 'team_crm'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    Team
-                  </button>
-                </div>
-
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -620,32 +631,6 @@ function NetworkCRMContent() {
                     <List className="w-4 h-4" />
                   </button>
                 </div>
-
-                <input
-                  ref={csvInputRef}
-                  type="file"
-                  accept=".csv"
-                  onChange={handleCsvUpload}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => csvInputRef.current?.click()}
-                  title="Import CSV"
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">Import</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  title="Export CSV"
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">Export</span>
-                </button>
               </div>
             </div>
 
@@ -804,16 +789,6 @@ function NetworkCRMContent() {
                   </div>
                 )}
               </div>
-
-              {submitState === 'ready' && (
-                <button
-                  type="button"
-                  onClick={handleSubmitModule}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
-                >
-                  Complete Onboarding Step
-                </button>
-              )}
             </div>
           )}
 
@@ -890,6 +865,11 @@ function NetworkCRMContent() {
                           >
                             {lead.status || 'New'}
                           </span>
+                          {(lead.isDummyTest || String(lead.name || '').includes('[DUMMY')) && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">
+                              Dummy Test Lead
+                            </span>
+                          )}
                           {(lead.unreadChatCount || 0) > 0 && (
                             <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
                               {lead.unreadChatCount} new chat
@@ -975,13 +955,22 @@ function NetworkCRMContent() {
                         </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => router.push(`/clickme/crm/${lead.id}`)}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#319795] hover:underline"
-                      >
-                        Profile <ExternalLink className="w-3 h-3" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/clickme/projects?newFromLead=${lead.id}`)}
+                          className="text-[11px] font-bold text-slate-600 hover:text-slate-900"
+                        >
+                          + Project
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/clickme/crm/${lead.id}`)}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#319795] hover:underline"
+                        >
+                          Profile <ExternalLink className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1261,13 +1250,13 @@ function NetworkCRMContent() {
             </div>
             <div className="space-y-3">
               {[
-                'Purchase',
-                'Refinance',
-                'Pre-Approval',
-                'Coaching',
-                'Strategic Partnership',
-                'Question',
-                'Apply Now Flow',
+                'Commercial / Mixed-Use',
+                'Showing Request',
+                'Buying or Selling Consultation',
+                'Developments Info',
+                'Land & Acreage',
+                'Strategic Partner',
+                'General Question',
               ].map((formType) => {
                 const currentLabels = formRouting[formType] || [];
                 return (
@@ -1352,13 +1341,21 @@ function NetworkCRMContent() {
             </p>
             {googleSyncMsg && (
               <div
-                className={`p-3 rounded-xl text-xs font-semibold border ${
+                className={`p-3 rounded-xl text-xs font-semibold border flex flex-wrap items-center justify-between gap-2 ${
                   googleSyncNeedsReconnect
                     ? 'bg-amber-50 border-amber-200 text-amber-900'
                     : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 }`}
               >
-                {googleSyncMsg}
+                <span>{googleSyncMsg}</span>
+                {googleSyncNeedsReconnect && (
+                  <a
+                    href="/clickme/communications"
+                    className="px-2.5 py-1 rounded-lg bg-amber-900 text-white text-[11px] font-bold"
+                  >
+                    Connect Google &rarr;
+                  </a>
+                )}
               </div>
             )}
             <div className="space-y-2.5">

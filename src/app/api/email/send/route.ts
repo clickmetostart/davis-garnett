@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
+import { getAgentSession } from '@/lib/auth';
 import { sendEmail, wrapDavisGarnettEmail } from '@/lib/mail';
 
 export async function POST(req: Request) {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const body = await req.json();
     const {

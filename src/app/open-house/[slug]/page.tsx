@@ -49,6 +49,8 @@ function OpenHouseVisitorForm() {
         setName('');
         setEmail('');
         setPhone('');
+        setWorkingWithAgent('No');
+        setTimeline('Exploring / 3–6 Months');
         setNotes('');
         setTimeout(() => setSubmitted(false), 5000);
       }

@@ -23,12 +23,17 @@ export default function ToolLeadCaptureCard({
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setSubmitError("");
     try {
-      await fetch("/api/contact", {
+      const cat = intentTag.toLowerCase().includes("mortgage") || intentTag.toLowerCase().includes("seller")
+        ? "consultation"
+        : "commercial";
+      const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -36,7 +41,7 @@ export default function ToolLeadCaptureCard({
           lastName,
           email,
           phone,
-          category: intentTag.includes("seller") ? "home-valuation" : "commercial",
+          category: cat,
           subject: `${heading} — Custom Calculation Review`,
           interest: `${intentTag}: ${summaryText}`,
           message: [
@@ -48,9 +53,13 @@ export default function ToolLeadCaptureCard({
           source: `Tool (${intentTag})`,
         }),
       });
-      setSubmitted(true);
+      if (!res.ok) {
+        setSubmitError("Could not send your numbers right now. Please try again.");
+      } else {
+        setSubmitted(true);
+      }
     } catch {
-      setSubmitted(true);
+      setSubmitError("Network error while sending. Please try again.");
     } finally {
       setSubmitting(false);
     }

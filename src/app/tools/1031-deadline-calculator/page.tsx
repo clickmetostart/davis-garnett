@@ -6,6 +6,7 @@ import { ArrowRight, Calendar, CheckCircle2, Clock } from "lucide-react";
 import ProposalNav from "@/components/ProposalNav";
 import SiteFooter from "@/components/SiteFooter";
 import ToolLeadCaptureCard from "@/components/ToolLeadCaptureCard";
+import { getLocalIsoDate } from "@/lib/dateLocal";
 
 function addDays(dateStr: string, days: number): Date {
   const base = new Date(`${dateStr}T12:00:00`);
@@ -24,7 +25,7 @@ function formatDate(d: Date): string {
 }
 
 export default function Exchange1031CalculatorPage() {
-  const [closingDate, setClosingDate] = useState("2026-12-01");
+  const [closingDate, setClosingDate] = useState(() => getLocalIsoDate());
 
   const timeline = useMemo(() => {
     const valid = /^\d{4}-\d{2}-\d{2}$/.test(closingDate);

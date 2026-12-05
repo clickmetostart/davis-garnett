@@ -1,147 +1,208 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
+import { getAgentSession } from '@/lib/auth';
+import { findUserByEmailOrAlias, kv_getUsers, kv_setUsers } from '@/lib/kv';
+import { escapeHtml, sendEmail, wrapDavisGarnettEmail } from '@/lib/mail';
+import { PORTAL_CONFIG } from '@/lib/portalConfig';
 
-const DATA_FILE = path.join(process.cwd(), 'src', 'data', 'users.json');
-
-function readData() {
-  if (!fs.existsSync(DATA_FILE)) {
-    return { users: [] };
-  }
-  const fileContents = fs.readFileSync(DATA_FILE, 'utf8');
-  return JSON.parse(fileContents);
-}
-
-function writeData(data: any) {
-  // Ensure directory exists
-  const dir = path.dirname(DATA_FILE);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
-}
-
-import { cookies } from 'next/headers';
-
-// Helper to get current authenticated user
-async function getCurrentUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get('mock_session_v4');
-  if (!sessionCookie || !sessionCookie.value) return null;
-  
-  try {
-    const sessionData = JSON.parse(Buffer.from(sessionCookie.value, 'base64').toString('utf-8'));
-    const data = readData();
-    // Match by email since sessionData might not have id mapped perfectly yet
-    return data.users.find((u: any) => u.email.toLowerCase() === sessionData.email.toLowerCase()) || null;
-  } catch (e) {
-    return null;
-  }
-}
+const ADMIN_ROLES = new Set([
+  'Super Admin',
+  'System Admin',
+  'Primary Owner',
+  'Super User Admin',
+]);
 
 export async function GET() {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
-    const data = readData();
-    const safeUsers = data.users.map((u: any) => {
+    const users = await kv_getUsers();
+    const safeUsers = users.map((u: any) => {
       const { password, ...safeUser } = u;
       return safeUser;
     });
     return NextResponse.json({ users: safeUsers });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to read data' }, { status: 500 });
+    console.error('GET /api/users error:', error);
+    return NextResponse.json({ error: 'Failed to load team members' }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
-    const currentUser = await getCurrentUser();
-    if (!currentUser || (currentUser.role !== 'Super Admin' && currentUser.role !== 'System Admin')) {
-      return NextResponse.json({ error: 'Forbidden. Only Admins can invite users.' }, { status: 403 });
+    const users = await kv_getUsers();
+    const matchedCurrent = findUserByEmailOrAlias(users, session.email);
+    const isAdmin =
+      ADMIN_ROLES.has(session.role) ||
+      (matchedCurrent && ADMIN_ROLES.has(matchedCurrent.role));
+
+    if (!isAdmin) {
+      return NextResponse.json(
+        { error: 'Only Admins can invite new team members.' },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();
-    const data = readData();
-    
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!email) {
+      return NextResponse.json({ error: 'Email is required' }, { status: 400 });
+    }
+    if (findUserByEmailOrAlias(users, email)) {
+      return NextResponse.json(
+        { error: 'A team member with this email already exists.' },
+        { status: 400 }
+      );
+    }
+
+    const tempPassword =
+      String(body.password || '').trim() ||
+      `DG${Math.random().toString(36).slice(2, 8)}!`;
+
     const newUser = {
       id: `u_${Date.now()}`,
-      ...body,
-      joined: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      firstName: String(body.firstName || '').trim(),
+      lastName: String(body.lastName || '').trim(),
+      email,
+      phone: String(body.phone || '').trim(),
+      role: String(body.role || 'Advisor'),
+      status: String(body.status || 'Active'),
+      password: tempPassword,
+      joined: new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
     };
 
-    data.users.push(newUser);
-    writeData(data);
+    users.push(newUser);
+    await kv_setUsers(users);
+
+    // Send real welcome email (non-blocking)
+    const loginUrl = `${PORTAL_CONFIG.siteUrl}/login`;
+    const html = wrapDavisGarnettEmail({
+      heading: 'Welcome to the Davis & Garnett Portal',
+      subheading: 'Your Team Login Details',
+      bodyHtml: `
+        <p style="margin:0 0 12px;">Hi ${escapeHtml(newUser.firstName || 'there')},</p>
+        <p style="margin:0 0 12px;">${escapeHtml(session.displayName)} added you to the Davis &amp; Garnett Command Center (${escapeHtml(newUser.role)}).</p>
+        <p style="margin:0 0 6px;"><strong>Email:</strong> ${escapeHtml(email)}</p>
+        <p style="margin:0 0 14px;"><strong>Temporary Password:</strong> <code>${escapeHtml(tempPassword)}</code></p>
+      `,
+      ctaLabel: 'Sign In to Portal',
+      ctaUrl: loginUrl,
+    });
+    await sendEmail({
+      to: email,
+      subject: 'Your Davis & Garnett Portal Login',
+      html,
+    }).catch((err) => console.warn('Invite email failed:', err));
 
     const { password, ...safeUser } = newUser;
-    return NextResponse.json(safeUser);
+    return NextResponse.json({ ...safeUser, tempPassword }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
+    console.error('POST /api/users error:', error);
+    return NextResponse.json({ error: 'Failed to invite team member' }, { status: 500 });
   }
 }
 
 export async function PUT(request: Request) {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
-    const currentUser = await getCurrentUser();
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const users = await kv_getUsers();
+    const matchedCurrent = findUserByEmailOrAlias(users, session.email);
+    const isAdmin =
+      ADMIN_ROLES.has(session.role) ||
+      (matchedCurrent && ADMIN_ROLES.has(matchedCurrent.role));
 
     const body = await request.json();
-    const { id, updates } = body;
+    const id = body.id || matchedCurrent?.id;
+    const updates = body.updates || {};
 
-    // RBAC Check: You can edit yourself. If you are editing someone else, you must be an admin.
-    if (currentUser.id !== id && currentUser.role !== 'Super Admin' && currentUser.role !== 'System Admin') {
-      return NextResponse.json({ error: 'Forbidden. You can only edit your own profile.' }, { status: 403 });
+    let index = users.findIndex((u: any) => u.id === id);
+    if (index === -1 && updates.email) {
+      const byAlias = findUserByEmailOrAlias(users, updates.email);
+      if (byAlias) index = users.findIndex((u: any) => u.id === byAlias.id);
     }
-
-    const data = readData();
-    const index = data.users.findIndex((u: any) => u.id === id);
 
     if (index === -1) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Do not allow demoting Super Admin
-    if (data.users[index].role === 'Super Admin' && updates.role && updates.role !== 'Super Admin') {
-      return NextResponse.json({ error: 'Cannot demote the root Super Admin' }, { status: 403 });
+    const isSelf = matchedCurrent && users[index].id === matchedCurrent.id;
+    if (!isSelf && !isAdmin) {
+      return NextResponse.json(
+        { error: 'Forbidden. You can only edit your own profile.' },
+        { status: 403 }
+      );
     }
 
-    // Process updates
-    data.users[index] = { ...data.users[index], ...updates };
-    writeData(data);
+    if (
+      users[index].role === 'Super Admin' &&
+      updates.role &&
+      updates.role !== 'Super Admin'
+    ) {
+      return NextResponse.json(
+        { error: 'Cannot demote the root Super Admin' },
+        { status: 403 }
+      );
+    }
 
-    const { password, ...safeUser } = data.users[index];
+    users[index] = { ...users[index], ...updates };
+    await kv_setUsers(users);
+
+    const { password, ...safeUser } = users[index];
     return NextResponse.json(safeUser);
   } catch (error) {
+    console.error('PUT /api/users error:', error);
     return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
   }
 }
 
 export async function DELETE(request: Request) {
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
-    const currentUser = await getCurrentUser();
-    if (!currentUser || (currentUser.role !== 'Super Admin' && currentUser.role !== 'System Admin')) {
-      return NextResponse.json({ error: 'Forbidden. Only Admins can revoke access.' }, { status: 403 });
+    const users = await kv_getUsers();
+    const matchedCurrent = findUserByEmailOrAlias(users, session.email);
+    const isAdmin =
+      ADMIN_ROLES.has(session.role) ||
+      (matchedCurrent && ADMIN_ROLES.has(matchedCurrent.role));
+
+    if (!isAdmin) {
+      return NextResponse.json(
+        { error: 'Forbidden. Only Admins can remove team members.' },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
-
-    const data = readData();
-    const index = data.users.findIndex((u: any) => u.id === id);
-
+    const index = users.findIndex((u: any) => u.id === id);
     if (index === -1) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
-
-    if (data.users[index].role === 'Super Admin') {
-      return NextResponse.json({ error: 'Cannot delete the root Super Admin' }, { status: 403 });
+    if (users[index].role === 'Super Admin') {
+      return NextResponse.json(
+        { error: 'Cannot remove Super Admin.' },
+        { status: 403 }
+      );
     }
-
-    data.users.splice(index, 1);
-    writeData(data);
-
+    users.splice(index, 1);
+    await kv_setUsers(users);
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to delete user' }, { status: 500 });
+    console.error('DELETE /api/users error:', error);
+    return NextResponse.json({ error: 'Failed to remove user' }, { status: 500 });
   }
 }

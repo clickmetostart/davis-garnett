@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import type { ProjectDocument, ProjectSummary } from '@/types/projects';
 import type { QuickTodoItem } from '@/types/cms';
+import { getLocalIsoDate } from '@/lib/dateLocal';
 
 export default function TodayCommandCenter() {
   const router = useRouter();
@@ -50,6 +51,10 @@ export default function TodayCommandCenter() {
     href: string;
   } | null>(null);
   const [copiedScriptIdx, setCopiedScriptIdx] = useState<number | null>(null);
+  const [undoToast, setUndoToast] = useState<{
+    label: string;
+    undo: () => Promise<void>;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -86,12 +91,21 @@ export default function TodayCommandCenter() {
     return () => window.removeEventListener('clickme:data-updated', onRefresh);
   }, [loadData]);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getLocalIsoDate();
   const sevenDaysIso = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 7);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   }, []);
+
+  const visibleLeads = useMemo(() => {
+    return leads.filter((l) => {
+      if (l.isTrashed) return false;
+      if (ownerFilter === 'both') return true;
+      const adv = String(l.assignedAdvisor || 'both').toLowerCase();
+      return adv === ownerFilter || adv === 'both';
+    });
+  }, [leads, ownerFilter]);
 
   const visibleProjects = useMemo(() => {
     return fullProjects.filter((p) => {
@@ -213,13 +227,13 @@ export default function TodayCommandCenter() {
       }
     }
 
-    for (const l of leads.slice(0, 5)) {
+    for (const l of visibleLeads.slice(0, 5)) {
       const name = `${l.firstName || ''} ${l.lastName || ''}`.trim() || l.email || 'New Lead';
       acts.push({
         id: `lead-${l.id}`,
         summary: `Lead: ${name} (${l.status || 'New'})`,
         createdAt: l.date || new Date().toISOString(),
-        href: '/clickme/crm?view=team',
+        href: `/clickme/crm/${l.id}`,
         kind: 'lead',
       });
     }
@@ -227,14 +241,16 @@ export default function TodayCommandCenter() {
     return acts
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 8);
-  }, [visibleProjects, leads]);
+  }, [visibleProjects, visibleLeads]);
 
   const silenceAlerts = useMemo(() => {
     const now = Date.now();
     const alerts: Array<{
       id: string;
       name: string;
+      scriptName: string;
       sub: string;
+      phone?: string;
       daysSilent: number;
       type: 'project' | 'lead';
       href: string;
@@ -248,7 +264,9 @@ export default function TodayCommandCenter() {
         alerts.push({
           id: p.id,
           name: p.title,
+          scriptName: p.clientName || p.title,
           sub: `${p.clientName} · ${p.stage}`,
+          phone: p.clientPhone || undefined,
           daysSilent: days,
           type: 'project',
           href: `/clickme/projects/${p.id}`,
@@ -257,7 +275,7 @@ export default function TodayCommandCenter() {
       }
     }
 
-    for (const l of leads) {
+    for (const l of visibleLeads) {
       if (l.status === 'Closed' || l.status === 'Archived') continue;
       const last = new Date(l.date || 0).getTime();
       if (!last) continue;
@@ -267,16 +285,18 @@ export default function TodayCommandCenter() {
         alerts.push({
           id: `lead-${l.id}`,
           name,
+          scriptName: l.firstName || name,
           sub: l.phone || l.email || 'CRM Contact',
+          phone: l.phone || undefined,
           daysSilent: days,
           type: 'lead',
-          href: '/clickme/crm?view=team',
+          href: `/clickme/crm/${l.id}`,
         });
       }
     }
 
     return alerts.sort((a, b) => b.daysSilent - a.daysSilent).slice(0, 8);
-  }, [visibleProjects, leads]);
+  }, [visibleProjects, visibleLeads]);
 
   const handleAddQuickTodo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,6 +325,21 @@ export default function TodayCommandCenter() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, completed }),
     });
+    if (completed) {
+      setUndoToast({
+        label: 'To-Do completed',
+        undo: async () => {
+          setUndoToast(null);
+          await fetch('/api/quick-todos', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, completed: false }),
+          });
+          loadData();
+        },
+      });
+      setTimeout(() => setUndoToast(null), 4000);
+    }
     loadData();
   };
 
@@ -319,6 +354,19 @@ export default function TodayCommandCenter() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'toggle_todo', listId, itemId, completed: true }),
     });
+    setUndoToast({
+      label: 'Project task completed',
+      undo: async () => {
+        setUndoToast(null);
+        await fetch(`/api/projects/${projectId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'toggle_todo', listId, itemId, completed: false }),
+        });
+        loadData();
+      },
+    });
+    setTimeout(() => setUndoToast(null), 4000);
     loadData();
   };
 
@@ -403,64 +451,6 @@ export default function TodayCommandCenter() {
         </div>
       </div>
 
-      {/* Quick Action Strip (5th-grader clear) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Link
-          href="/clickme/projects?new=1"
-          className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] shadow-xs transition-colors"
-        >
-          <div className="w-9 h-9 rounded-xl bg-[#fdf8eb] text-[#9A7D3A] flex items-center justify-center shrink-0">
-            <FolderKanban className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-extrabold text-gray-900">Start Client Project</div>
-            <div className="text-[11px] text-gray-500 truncate">To-dos, dates &amp; portal</div>
-          </div>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() =>
-            window.dispatchEvent(new CustomEvent('clickme:open-quick-add', { detail: { tab: 'todo' } }))
-          }
-          className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] shadow-xs transition-colors text-left cursor-pointer"
-        >
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-extrabold text-gray-900">+ Add a To-Do</div>
-            <div className="text-[11px] text-gray-500 truncate">Daily or project task</div>
-          </div>
-        </button>
-
-        <Link
-          href="/clickme/marketing?tab=writer"
-          className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] shadow-xs transition-colors"
-        >
-          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-            <PenSquare className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-extrabold text-gray-900">Write Post / Email</div>
-            <div className="text-[11px] text-gray-500 truncate">AI Studio &amp; social</div>
-          </div>
-        </Link>
-
-        <Link
-          href="/clickme/schedule"
-          className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-gray-200 hover:border-[#D4AF37] shadow-xs transition-colors"
-        >
-          <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
-            <CalendarDays className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-extrabold text-gray-900">Open Calendar</div>
-            <div className="text-[11px] text-gray-500 truncate">Month, week &amp; showings</div>
-          </div>
-        </Link>
-      </div>
-
       {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Link
@@ -472,7 +462,7 @@ export default function TodayCommandCenter() {
             <FolderKanban className="w-4 h-4 text-[#9A7D3A]" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">
-            {projects.filter((p) => p.status === 'active').length}
+            {visibleProjects.length}
           </div>
           <div className="text-xs text-gray-500 mt-1">Client workspaces</div>
         </Link>
@@ -499,20 +489,22 @@ export default function TodayCommandCenter() {
             <span>People in CRM</span>
             <Users className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">{leads.length}</div>
+          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">{visibleLeads.length}</div>
           <div className="text-xs text-gray-500 mt-1">Davis &amp; Garnett contacts</div>
         </Link>
 
         <Link
-          href="/clickme/image-review"
+          href="/clickme/projects?view=todos"
           className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200 hover:border-[#D4AF37] transition-colors shadow-xs"
         >
           <div className="flex items-center justify-between text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-            <span>Photo Queue</span>
-            <ImageIcon className="w-4 h-4 text-emerald-600" />
+            <span>Open To-Dos</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">{pendingImages}</div>
-          <div className="text-xs text-gray-500 mt-1">Flagged / queued swaps</div>
+          <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+            {visibleQuickTodos.length + attentionTodos.length}
+          </div>
+          <div className="text-xs text-gray-500 mt-1">Daily &amp; client tasks</div>
         </Link>
       </div>
 
@@ -806,16 +798,18 @@ export default function TodayCommandCenter() {
                 No quiet projects or neglected leads right now — great momentum!
               </div>
             ) : (
-              silenceAlerts.map((al) => (
+              silenceAlerts.map((al) => {
+                const cleanPhone = String(al.phone || '').replace(/[^+\d]/g, '');
+                return (
                 <div
                   key={al.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-100 bg-rose-50/30"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border border-gray-100 bg-rose-50/30"
                 >
                   <Link href={al.href} className="min-w-0 flex-1">
                     <div className="text-sm font-semibold text-gray-900 truncate">{al.name}</div>
                     <div className="text-xs text-gray-500 truncate">{al.sub}</div>
                   </Link>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
                       {al.daysSilent}d quiet
                     </span>
@@ -823,12 +817,20 @@ export default function TodayCommandCenter() {
                       type="button"
                       onClick={() => {
                         setCopiedScriptIdx(null);
-                        setFollowUpTarget({ name: al.name, sub: al.sub, href: al.href });
+                        setFollowUpTarget({ name: al.scriptName, sub: al.sub, href: al.href });
                       }}
                       className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 hover:border-[#D4AF37] text-[11px] font-bold text-gray-700 cursor-pointer"
                     >
                       Quick Script
                     </button>
+                    {cleanPhone && (
+                      <a
+                        href={`sms:${cleanPhone}`}
+                        className="px-2.5 py-1 rounded-lg bg-gray-900 text-white text-[11px] font-bold"
+                      >
+                        Text
+                      </a>
+                    )}
                     {al.projectId && (
                       <button
                         type="button"
@@ -847,11 +849,26 @@ export default function TodayCommandCenter() {
                     )}
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
       </div>
+
+      {/* Undo Toast */}
+      {undoToast && (
+        <div className="fixed bottom-4 right-4 z-[130] bg-[#111111] text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold">
+          <span>{undoToast.label}</span>
+          <button
+            type="button"
+            onClick={undoToast.undo}
+            className="text-[#D4AF37] font-extrabold hover:underline cursor-pointer"
+          >
+            Undo
+          </button>
+        </div>
+      )}
 
       {/* Quick Follow-Up Script Modal */}
       {followUpTarget && (

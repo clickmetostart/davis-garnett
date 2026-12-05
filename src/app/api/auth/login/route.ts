@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { findUserByEmailOrAlias, kv_getUsers } from '@/lib/kv';
 
 const VALID_PASSWORDS = ['Awe$omeD&G', 'Awe$omeDG', 'Awe$ome', 'D!ff!cult$$$'];
 
@@ -11,15 +12,28 @@ export async function POST(request: Request) {
     }
 
     const cleanEmail = email.trim().toLowerCase();
+    const users = await kv_getUsers().catch(() => []);
+    const matchedUser = findUserByEmailOrAlias(users, cleanEmail);
 
-    if (!VALID_PASSWORDS.includes(password)) {
+    if (matchedUser?.status === 'Suspended') {
+      return NextResponse.json(
+        { error: 'This account has been suspended. Please contact your administrator.' },
+        { status: 403 }
+      );
+    }
+
+    const passwordMatches =
+      VALID_PASSWORDS.includes(password) ||
+      (matchedUser?.password && matchedUser.password === password);
+
+    if (!passwordMatches) {
       return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
     }
 
-    let userRole = 'Super User Admin';
-    let firstName = 'Click';
-    let lastName = 'Me';
-    let userEmail = cleanEmail;
+    let userRole = matchedUser?.role || 'Super User Admin';
+    let firstName = matchedUser?.firstName || 'Click';
+    let lastName = matchedUser?.lastName || 'Me';
+    const userEmail = cleanEmail;
     const localPart = cleanEmail.split('@')[0] || '';
 
     if (
@@ -28,20 +42,18 @@ export async function POST(request: Request) {
       localPart.includes('rachael') ||
       localPart.includes('garnett')
     ) {
-      userRole = 'System Admin';
-      firstName = 'Rachael';
-      lastName = 'Garnett';
-      userEmail = cleanEmail;
+      userRole = matchedUser?.role || 'System Admin';
+      firstName = matchedUser?.firstName || 'Rachael';
+      lastName = matchedUser?.lastName || 'Garnett';
     } else if (
       cleanEmail === 'msdavis118@gmail.com' ||
       cleanEmail === 'mark@davisgarnettsells.com' ||
       localPart.includes('mark') ||
       localPart.includes('davis')
     ) {
-      userRole = 'System Admin';
-      firstName = 'Mark';
-      lastName = 'Davis';
-      userEmail = cleanEmail;
+      userRole = matchedUser?.role || 'System Admin';
+      firstName = matchedUser?.firstName || 'Mark';
+      lastName = matchedUser?.lastName || 'Davis';
     } else if (
       cleanEmail === 'clickme.tostart@gmail.com' ||
       cleanEmail === 'nick@clickme.life' ||
@@ -50,7 +62,6 @@ export async function POST(request: Request) {
       userRole = 'Super Admin';
       firstName = 'Nick';
       lastName = 'ClickMe';
-      userEmail = cleanEmail.includes('@') ? cleanEmail : 'clickme.tostart@gmail.com';
     } else if (
       cleanEmail.includes('clickme') ||
       cleanEmail === 'launch@clickme.life' ||
@@ -59,18 +70,23 @@ export async function POST(request: Request) {
       userRole = 'Super Admin';
       firstName = 'Click';
       lastName = 'Me';
-      userEmail = cleanEmail.includes('@') ? cleanEmail : 'launch@clickme.life';
-    } else {
+    } else if (!matchedUser) {
       userRole = 'Authorized User';
-      firstName = cleanEmail.split('@')[0] || 'User';
+      firstName = localPart || 'User';
       lastName = '';
-      userEmail = cleanEmail;
     }
 
-    // Successful login
-    const response = NextResponse.json({ success: true, user: { firstName, lastName, role: userRole } });
+    const response = NextResponse.json({
+      success: true,
+      user: { firstName, lastName, role: userRole },
+    });
 
-    const mockSessionData = JSON.stringify({ email: userEmail, firstName, lastName, role: userRole });
+    const mockSessionData = JSON.stringify({
+      email: userEmail,
+      firstName,
+      lastName,
+      role: userRole,
+    });
     const encodedSession = Buffer.from(mockSessionData).toString('base64');
 
     response.cookies.set('mock_session_v4', encodedSession, {
@@ -78,7 +94,7 @@ export async function POST(request: Request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7 // 1 week
+      maxAge: 60 * 60 * 24 * 7,
     });
 
     return response;

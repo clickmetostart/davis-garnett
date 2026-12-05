@@ -1,10 +1,9 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import fs from 'fs';
-import path from 'path';
 import LinktreeProfile from '@/components/LinktreeProfile';
 import JsonLd from '@/components/JsonLd';
+import { kv_getListings, kv_getUsers } from '@/lib/kv';
 import { buildPageMetadata, SITE_URL, TEAM_SAME_AS } from '@/lib/seo';
 
 export async function generateMetadata({
@@ -52,30 +51,23 @@ export default async function LinktreePage({ params }: { params: Promise<{ slug:
     notFound();
   }
 
-  // Fetch users
-  const usersPath = path.join(process.cwd(), 'src', 'data', 'users.json');
-  if (!fs.existsSync(usersPath)) {
-    notFound();
-  }
-  const usersData = JSON.parse(fs.readFileSync(usersPath, 'utf8'));
-  
-  // Find matching user
-  const user = usersData.users.find((u: any) => 
-    u.firstName?.toLowerCase() === firstName && 
-    u.lastName?.toLowerCase() === lastName
+  // Fetch users from KV
+  const users = await kv_getUsers();
+  const user = users.find(
+    (u: any) =>
+      u.firstName?.toLowerCase() === firstName &&
+      u.lastName?.toLowerCase() === lastName
   );
 
   if (!user) {
     notFound();
   }
 
-  // Fetch listings
-  const listingsPath = path.join(process.cwd(), 'src', 'data', 'listings.json');
-  let featuredListingsData = [];
-  if (fs.existsSync(listingsPath)) {
-    const listings = JSON.parse(fs.readFileSync(listingsPath, 'utf8'));
-    featuredListingsData = listings.filter((l: any) => (user.featuredListings || []).includes(l.id));
-  }
+  // Fetch featured listings from KV
+  const listings = await kv_getListings();
+  const featuredListingsData = listings.filter((l: any) =>
+    (user.featuredListings || []).includes(l.id)
+  );
 
   return (
     <div className="min-h-screen bg-[#f9fafb]">

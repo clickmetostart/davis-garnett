@@ -149,8 +149,9 @@ function CrmProfileContent() {
       }
       const lblJson = await lblRes.json().catch(() => ({}));
       if (Array.isArray(lblJson.labels)) setLabelsData(lblJson.labels);
-      const listJson = await listRes.json().catch(() => ({}));
-      if (Array.isArray(listJson.listings)) setAllListings(listJson.listings);
+      const listJson = await listRes.json().catch(() => []);
+      if (Array.isArray(listJson)) setAllListings(listJson);
+      else if (Array.isArray(listJson?.listings)) setAllListings(listJson.listings);
     } finally {
       setLoading(false);
     }
@@ -415,9 +416,9 @@ function CrmProfileContent() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 truncate">
+                        <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 truncate">
                           {displayName}
-                        </h1>
+                        </h2>
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                             STATUS_BADGE[form.status] || STATUS_BADGE.New
@@ -499,6 +500,13 @@ function CrmProfileContent() {
                           {chatThread?.unreadForTeam}
                         </span>
                       )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/clickme/projects?newFromLead=${leadId}`)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold hover:bg-amber-100"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Start Project
                     </button>
                     <button
                       type="button"

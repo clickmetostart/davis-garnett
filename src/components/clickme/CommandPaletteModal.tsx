@@ -13,11 +13,19 @@ import {
   X,
   CalendarDays,
   Plus,
+  FileText,
 } from 'lucide-react';
 
 interface SearchHit {
   id: string;
-  group: 'Projects' | 'To-Dos & Milestones' | 'People (CRM)' | 'Listings' | 'Inbox';
+  group:
+    | 'Projects'
+    | 'To-Dos & Milestones'
+    | 'Calendar'
+    | 'People (CRM)'
+    | 'Listings'
+    | 'Marketing'
+    | 'Inbox';
   title: string;
   subtitle: string;
   badge?: string;
@@ -26,9 +34,9 @@ interface SearchHit {
 
 const QUICK_JUMPS = [
   { label: 'New Client Project', href: '/clickme/projects?new=1', icon: Plus },
-  { label: 'Open Master Schedule', href: '/clickme/schedule', icon: CalendarDays },
-  { label: 'Open People (CRM)', href: '/clickme/crm?view=team', icon: Users },
-  { label: 'Open Listings & Lofty IDX', href: '/clickme/listings', icon: Building2 },
+  { label: 'Open Calendar', href: '/clickme/schedule', icon: CalendarDays },
+  { label: 'Open CRM Contacts', href: '/clickme/crm?view=team', icon: Users },
+  { label: 'View Listings', href: '/clickme/listings', icon: Building2 },
 ];
 
 export default function CommandPaletteModal() {
@@ -68,23 +76,31 @@ export default function CommandPaletteModal() {
 
   useEffect(() => {
     if (!isOpen) return;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`);
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, {
+          signal: controller.signal,
+        });
         if (res.ok) {
           const data = await res.json();
-          setResults(data.results || []);
+          const raw: SearchHit[] = data.results || [];
+          const trimmed = query.trim() ? raw : raw.slice(0, 6);
+          setResults(trimmed);
           setActiveIndex(0);
         }
-      } catch (e) {
-        console.error(e);
+      } catch (e: any) {
+        if (e?.name !== 'AbortError') console.error(e);
       } finally {
         setLoading(false);
       }
     }, 140);
 
-    return () => clearTimeout(timer);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [query, isOpen]);
 
   if (!isOpen) return null;
@@ -114,17 +130,24 @@ export default function CommandPaletteModal() {
         return <FolderKanban className="w-4 h-4 text-[#9A7D3A]" />;
       case 'To-Dos & Milestones':
         return <CheckSquare className="w-4 h-4 text-emerald-600" />;
+      case 'Calendar':
+        return <CalendarDays className="w-4 h-4 text-teal-600" />;
       case 'People (CRM)':
         return <Users className="w-4 h-4 text-blue-600" />;
       case 'Listings':
         return <Building2 className="w-4 h-4 text-amber-600" />;
+      case 'Marketing':
+        return <FileText className="w-4 h-4 text-rose-600" />;
       case 'Inbox':
         return <Mail className="w-4 h-4 text-purple-600" />;
+      default:
+        return <Search className="w-4 h-4 text-gray-500" />;
     }
   };
 
-  // Group results while keeping a flat index for keyboard nav
+  // Group results while keeping a flat index matching visual order
   const groups = Array.from(new Set(results.map((r) => r.group)));
+  const orderedResults = groups.flatMap((g) => results.filter((r) => r.group === g));
 
   return (
     <div
@@ -144,9 +167,18 @@ export default function CommandPaletteModal() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to any client, project, address, MLS#, task, note, or email..."
-            className="flex-1 text-sm sm:text-base text-gray-900 placeholder:text-gray-400 outline-none bg-transparent"
+            placeholder="Search people, projects, addresses, or tasks..."
+            className="flex-1 text-base text-gray-900 placeholder:text-gray-400 outline-none bg-transparent"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="px-2 py-0.5 rounded text-xs font-semibold text-gray-500 hover:bg-gray-100"
+            >
+              Clear
+            </button>
+          )}
           {loading && (
             <span className="text-[11px] font-semibold text-gray-400">Searching...</span>
           )}
@@ -161,12 +193,36 @@ export default function CommandPaletteModal() {
         </div>
 
         {/* Results */}
-        <div className="max-h-[60vh] overflow-y-auto p-3 space-y-4">
-          {results.length === 0 && !loading ? (
-            <div className="py-8 text-center text-sm text-gray-500">
+        <div className="max-h-[65vh] overflow-y-auto p-3 space-y-4">
+          {!query.trim() && (
+            <div className="pb-2 border-b border-gray-100">
+              <div className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                Quick Actions
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {QUICK_JUMPS.map((qItem) => {
+                  const Icon = qItem.icon;
+                  return (
+                    <button
+                      key={qItem.href}
+                      type="button"
+                      onClick={() => navigateTo(qItem.href)}
+                      className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-[#fdf8eb] hover:text-[#9A7D3A] transition-colors text-left"
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{qItem.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {orderedResults.length === 0 && !loading ? (
+            <div className="py-6 text-center text-sm text-gray-500">
               {query.trim()
                 ? `No matches for "${query}". Try a name, street, MLS#, or task keyword.`
-                : 'Start typing to search across Projects, Tasks, People, Listings, and Inbox.'}
+                : 'Start typing to search across Projects, Tasks, People, Listings, and Calendar.'}
             </div>
           ) : (
             groups.map((grp) => (
@@ -175,10 +231,10 @@ export default function CommandPaletteModal() {
                   {grp}
                 </div>
                 <div className="space-y-1">
-                  {results
+                  {orderedResults
                     .filter((r) => r.group === grp)
                     .map((hit) => {
-                      const flatIdx = results.findIndex((x) => x.id === hit.id);
+                      const flatIdx = orderedResults.findIndex((x) => x.id === hit.id);
                       const isSel = flatIdx === activeIndex;
                       return (
                         <button
@@ -217,31 +273,9 @@ export default function CommandPaletteModal() {
             ))
           )}
 
-          {/* Quick Jump Shortcuts */}
-          <div className="pt-2 border-t border-gray-100">
-            <div className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-              Quick Actions
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {QUICK_JUMPS.map((qItem) => {
-                const Icon = qItem.icon;
-                return (
-                  <button
-                    key={qItem.href}
-                    type="button"
-                    onClick={() => navigateTo(qItem.href)}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-[#fdf8eb] hover:text-[#9A7D3A] transition-colors text-left"
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{qItem.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
-        <div className="px-4 py-2 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400">
+        <div className="hidden sm:flex px-4 py-2 bg-gray-50 border-t border-gray-100 items-center justify-between text-[11px] text-gray-400">
           <span>Use ↑ ↓ to navigate, Enter to jump</span>
           <span>Esc to close</span>
         </div>

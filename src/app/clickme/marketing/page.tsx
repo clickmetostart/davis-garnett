@@ -47,57 +47,57 @@ const SOCIAL_PLATFORMS: Array<{
   popupUrl: string;
   steps: string[];
 }> = [
-  {
-    key: 'instagram',
-    name: 'Instagram',
-    popupUrl: 'https://www.instagram.com/',
-    steps: [
-      'Click "Open Instagram Popup" (stays logged into your own browser).',
-      'Tap "+" Create, upload your photo, and click "Copy Caption + Hashtags".',
-      'Paste, post natively for top reach, and drop the link in your first comment or bio.',
-    ],
-  },
-  {
-    key: 'facebook',
-    name: 'Facebook (Personal & Page)',
-    popupUrl: 'https://www.facebook.com/',
-    steps: [
-      'Click "Open Facebook Popup" in your logged-in browser.',
-      'Click "Copy Caption", paste into Create Post, and attach your photo.',
-      'Post natively, then paste the Link in the First Comment for better algorithm reach.',
-    ],
-  },
-  {
-    key: 'linkedin',
-    name: 'LinkedIn',
-    popupUrl: 'https://www.linkedin.com/feed/',
-    steps: [
-      'Open LinkedIn Popup and click "Start a post".',
-      'Click "Copy Caption" and attach your photo or flyer.',
-      'Post, then paste the full article link in the first comment.',
-    ],
-  },
-  {
-    key: 'google_business',
-    name: 'Google Business Profile',
-    popupUrl: 'https://business.google.com/',
-    steps: [
-      'Open Google Business Profile and click "Add Update".',
-      'Upload your photo and paste the copied update text.',
-      'Add the "Learn More" button link and publish.',
-    ],
-  },
-  {
-    key: 'nextdoor',
-    name: 'Nextdoor',
-    popupUrl: 'https://nextdoor.com/',
-    steps: [
-      'Open Nextdoor Popup and click "Post" in your neighborhood feed.',
-      'Paste the neighbor-friendly update and attach a photo.',
-      'Publish to reach nearby Tampa Bay homeowners directly.',
-    ],
-  },
-];
+    {
+      key: 'instagram',
+      name: 'Instagram',
+      popupUrl: 'https://www.instagram.com/',
+      steps: [
+        'Click "Open Instagram Popup" (stays logged into your own browser).',
+        'Tap "+" Create, upload your photo, and click "Copy Caption + Hashtags".',
+        'Paste, post natively for top reach, and drop the link in your first comment or bio.',
+      ],
+    },
+    {
+      key: 'facebook',
+      name: 'Facebook (Personal & Page)',
+      popupUrl: 'https://www.facebook.com/',
+      steps: [
+        'Click "Open Facebook Popup" in your logged-in browser.',
+        'Click "Copy Caption", paste into Create Post, and attach your photo.',
+        'Post natively, then paste the Link in the First Comment for better algorithm reach.',
+      ],
+    },
+    {
+      key: 'linkedin',
+      name: 'LinkedIn',
+      popupUrl: 'https://www.linkedin.com/feed/',
+      steps: [
+        'Open LinkedIn Popup and click "Start a post".',
+        'Click "Copy Caption" and attach your photo or flyer.',
+        'Post, then paste the full article link in the first comment.',
+      ],
+    },
+    {
+      key: 'google_business',
+      name: 'Google Business Profile',
+      popupUrl: 'https://business.google.com/',
+      steps: [
+        'Open Google Business Profile and click "Add Update".',
+        'Upload your photo and paste the copied update text.',
+        'Add the "Learn More" button link and publish.',
+      ],
+    },
+    {
+      key: 'nextdoor',
+      name: 'Nextdoor',
+      popupUrl: 'https://nextdoor.com/',
+      steps: [
+        'Open Nextdoor Popup and click "Post" in your neighborhood feed.',
+        'Paste the neighbor-friendly update and attach a photo.',
+        'Publish to reach nearby Tampa Bay homeowners directly.',
+      ],
+    },
+  ];
 
 const ROLE_HAT_OPTIONS = [
   { id: 'community_voice', label: 'Community Voice & Local Guide' },
@@ -114,49 +114,49 @@ const TRENDING_STARTER_PILLS: Array<{
   roleHat: string;
   topic: string;
 }> = [
-  {
-    id: 'rates',
-    label: '📉 Mortgage Rates & Buydowns',
-    contentType: 'article',
-    roleHat: 'buyers_agent',
-    topic: 'Where Tampa Bay Mortgage Rates Stand Right Now & How 2-1 Buydowns Help Buyers',
-  },
-  {
-    id: 'programs',
-    label: '🏠 New Loan & FL Housing Programs',
-    contentType: 'guide',
-    roleHat: 'buyers_agent',
-    topic: 'New Florida Homebuyer Loan & Down-Payment Assistance Programs You Should Know About',
-  },
-  {
-    id: 'open_house',
-    label: '🏡 Weekend Open House',
-    contentType: 'event',
-    roleHat: 'open_house_sales',
-    topic: 'Weekend Open House Invitation & Neighborhood Tour in Tampa Bay',
-  },
-  {
-    id: 'just_sold',
-    label: '🎉 Just Sold / Recent Sales',
-    contentType: 'article',
-    roleHat: 'open_house_sales',
-    topic: 'What Just Sold Around Tampa Bay & What It Means If You Are Thinking of Moving',
-  },
-  {
-    id: 'community',
-    label: '🌴 Community Voice',
-    contentType: 'guide',
-    roleHat: 'community_voice',
-    topic: 'Local Tampa Bay Neighborhood Spotlight: Lifestyle, Schools, Parks & Hidden Gems',
-  },
-  {
-    id: 'commercial',
-    label: '🏢 Commercial & Land Trends',
-    contentType: 'article',
-    roleHat: 'commercial_investor',
-    topic: 'Tampa Bay Commercial, Mixed-Use & Land Opportunities Business Owners Are Watching',
-  },
-];
+    {
+      id: 'rates',
+      label: '📉 Mortgage Rates & Buydowns',
+      contentType: 'article',
+      roleHat: 'buyers_agent',
+      topic: 'Where Tampa Bay Mortgage Rates Stand Right Now & How 2-1 Buydowns Help Buyers',
+    },
+    {
+      id: 'programs',
+      label: '🏠 New Loan & FL Housing Programs',
+      contentType: 'guide',
+      roleHat: 'buyers_agent',
+      topic: 'New Florida Homebuyer Loan & Down-Payment Assistance Programs You Should Know About',
+    },
+    {
+      id: 'open_house',
+      label: '🏡 Weekend Open House',
+      contentType: 'event',
+      roleHat: 'open_house_sales',
+      topic: 'Weekend Open House Invitation & Neighborhood Tour in Tampa Bay',
+    },
+    {
+      id: 'just_sold',
+      label: '🎉 Just Sold / Recent Sales',
+      contentType: 'article',
+      roleHat: 'open_house_sales',
+      topic: 'What Just Sold Around Tampa Bay & What It Means If You Are Thinking of Moving',
+    },
+    {
+      id: 'community',
+      label: '🌴 Community Voice',
+      contentType: 'guide',
+      roleHat: 'community_voice',
+      topic: 'Local Tampa Bay Neighborhood Spotlight: Lifestyle, Schools, Parks & Hidden Gems',
+    },
+    {
+      id: 'commercial',
+      label: '🏢 Commercial & Land Trends',
+      contentType: 'article',
+      roleHat: 'commercial_investor',
+      topic: 'Tampa Bay Commercial, Mixed-Use & Land Opportunities Business Owners Are Watching',
+    },
+  ];
 
 function MarketingStudioInner() {
   const router = useRouter();
@@ -264,7 +264,12 @@ function MarketingStudioInner() {
       setPosts(Array.isArray(postRes?.posts) ? postRes.posts : []);
       setDrips(Array.isArray(dripRes?.drips) ? dripRes.drips : []);
       setLeads(Array.isArray(leadRes?.leads) ? leadRes.leads : []);
-      setLabels(Array.isArray(lblRes?.labels) ? lblRes.labels : []);
+      const normalizedLabels = Array.isArray(lblRes?.labels)
+        ? lblRes.labels
+          .map((l: any) => (typeof l === 'string' ? l : String(l?.name || '')))
+          .filter(Boolean)
+        : [];
+      setLabels(normalizedLabels);
       if (aiRes && typeof aiRes.configured === 'boolean') setGeminiStatus(aiRes);
     } catch (e) {
       console.error(e);
@@ -325,9 +330,11 @@ function MarketingStudioInner() {
   }, [emailSubject, emailHeading, emailBody, emailCtaLabel, emailCtaUrl, senderAgent, postTitle, postBody]);
 
   useEffect(() => {
-    if (activeTab === 'email') {
+    if (activeTab !== 'email') return;
+    const t = setTimeout(() => {
       refreshEmailPreview();
-    }
+    }, 450);
+    return () => clearTimeout(t);
   }, [activeTab, refreshEmailPreview]);
 
   const handleGenerateAi = async () => {
@@ -368,10 +375,9 @@ function MarketingStudioInner() {
         setSuggestedLinks(Array.isArray(data.suggestedLinks) ? data.suggestedLinks : []);
         setResearchSources(Array.isArray(data.researchSources) ? data.researchSources : []);
         setSaveNotice(
-          `AI draft ready (${
-            data.provider === 'gemini'
-              ? `Gemini ${data.model || ''}${data.liveResearchUsed ? ' + Live Web Trends' : ''}`
-              : 'D&G Studio Template + Sitemap Links'
+          `AI draft ready (${data.provider === 'gemini'
+            ? `Gemini ${data.model || ''}${data.liveResearchUsed ? ' + Live Web Trends' : ''}`
+            : 'D&G Studio Template + Sitemap Links'
           })! Edit anything below.`
         );
       }
@@ -491,8 +497,8 @@ function MarketingStudioInner() {
           status === 'published'
             ? `Published live at /insights/${data.post.slug}!`
             : status === 'scheduled'
-            ? `Scheduled on Master Calendar for ${data.post.scheduledFor}!`
-            : 'Saved to Published Library as Draft.'
+              ? `Scheduled on Master Calendar for ${data.post.scheduledFor}!`
+              : 'Saved to Published Library as Draft.'
         );
       }
     } finally {
@@ -635,11 +641,10 @@ function MarketingStudioInner() {
               <button
                 type="button"
                 onClick={() => setShowGeminiModal(true)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border cursor-pointer ${
-                  geminiStatus.configured
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border cursor-pointer ${geminiStatus.configured
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     : 'bg-[#fdf8eb] text-[#9A7D3A] border-[#D4AF37]/60'
-                }`}
+                  }`}
               >
                 <Sparkles className="w-3 h-3" />
                 {geminiStatus.configured
@@ -670,9 +675,8 @@ function MarketingStudioInner() {
                 key={t.id}
                 type="button"
                 onClick={() => switchTab(t.id as any)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  active ? 'bg-[#111111] text-[#D4AF37]' : 'text-gray-600 hover:bg-gray-100'
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${active ? 'bg-[#111111] text-[#D4AF37]' : 'text-gray-600 hover:bg-gray-100'
+                  }`}
               >
                 <Icon className="w-3.5 h-3.5" />
                 {t.label}
@@ -702,11 +706,10 @@ function MarketingStudioInner() {
                     key={m.id}
                     type="button"
                     onClick={() => setEntryMode(m.id as any)}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                      entryMode === m.id
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${entryMode === m.id
                         ? 'bg-[#111111] text-white border-[#111111]'
                         : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-[#D4AF37]'
-                    }`}
+                      }`}
                   >
                     {m.label}
                   </button>
@@ -885,11 +888,10 @@ function MarketingStudioInner() {
                     key={ft.id}
                     type="button"
                     onClick={() => setGapFilterType(ft.id as any)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                      gapFilterType === ft.id
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${gapFilterType === ft.id
                         ? 'bg-[#111111] text-white border-[#111111]'
                         : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-[#D4AF37]'
-                    }`}
+                      }`}
                   >
                     {ft.label}
                   </button>
@@ -1095,11 +1097,10 @@ function MarketingStudioInner() {
 
               {photoStatus && (
                 <div
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${
-                    photoStatus.type === 'ok'
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${photoStatus.type === 'ok'
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                       : 'bg-amber-50 border-amber-200 text-amber-800'
-                  }`}
+                    }`}
                 >
                   {photoStatus.msg}
                 </div>
@@ -1329,9 +1330,8 @@ function MarketingStudioInner() {
 
             <div className="bg-[#f5f3ef] rounded-2xl border border-gray-200 p-4 flex justify-center">
               <div
-                className={`bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden transition-all ${
-                  previewDevice === 'mobile' ? 'w-[340px]' : 'w-full'
-                }`}
+                className={`bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden transition-all ${previewDevice === 'mobile' ? 'w-[340px]' : 'w-full'
+                  }`}
               >
                 <div className="bg-[#0A1628] text-white px-5 py-3 border-b-2 border-[#D4AF37] text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">
                   Davis &amp; Garnett · {contentType.replace('_', ' ')}
@@ -1512,9 +1512,8 @@ function MarketingStudioInner() {
                 key={m.id}
                 type="button"
                 onClick={() => setEmailMode(m.id as any)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                  emailMode === m.id ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
-                }`}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer ${emailMode === m.id ? 'bg-[#111111] text-white' : 'text-gray-600 hover:bg-gray-100'
+                  }`}
               >
                 {m.label}
               </button>
@@ -1569,11 +1568,10 @@ function MarketingStudioInner() {
                         <button
                           type="button"
                           onClick={() => toggleDripStatus(d)}
-                          className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                            d.status === 'active'
+                          className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${d.status === 'active'
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-amber-100 text-amber-800'
-                          }`}
+                            }`}
                         >
                           {d.status === 'active' ? 'Running' : 'Paused'}
                         </button>
@@ -1747,13 +1745,12 @@ function MarketingStudioInner() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          p.status === 'published'
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${p.status === 'published'
                             ? 'bg-emerald-100 text-emerald-800'
                             : p.status === 'scheduled'
-                            ? 'bg-purple-100 text-purple-800'
-                            : 'bg-gray-100 text-gray-700'
-                        }`}
+                              ? 'bg-purple-100 text-purple-800'
+                              : 'bg-gray-100 text-gray-700'
+                          }`}
                       >
                         {p.status}
                       </span>
