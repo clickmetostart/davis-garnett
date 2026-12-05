@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
+import { kv_getListings, kv_setListings } from '@/lib/kv';
+import { serializeListingImages, slugifyListing } from '@/lib/listingImages';
 
 export interface CRMPropertyImport {
   listingType: 'RESIDENTIAL' | 'COMMERCIAL';
@@ -80,15 +80,20 @@ async function processImport(payload: CRMPropertyImport) {
     sourceUrl: payload.sourceUrl || '',
   };
 
-  const dataPath = path.join(process.cwd(), 'src', 'data', 'listings.json');
-  const fileData = await fs.readFile(dataPath, 'utf8').catch(() => '[]');
-  const listings = JSON.parse(fileData);
+  const listings = await kv_getListings();
+  const nextId =
+    listings.length > 0 ? Math.max(...listings.map((l: any) => parseInt(l.id, 10) || 0)) + 1 : 1;
 
-  let nextId = listings.length > 0 ? Math.max(...listings.map((l: any) => parseInt(l.id) || 0)) + 1 : 1;
-  const finalListing = { ...newListing, id: nextId.toString() };
+  const baseSlug = slugifyListing(payload.address || fallbackTitle || `listing-${nextId}`);
+  const finalListing = {
+    ...newListing,
+    id: nextId.toString(),
+    slug: `${baseSlug}-${nextId}`,
+    images: serializeListingImages(newListing.images),
+  };
 
   listings.push(finalListing);
-  await fs.writeFile(dataPath, JSON.stringify(listings, null, 2));
+  await kv_setListings(listings);
 
   return finalListing;
 }

@@ -47,6 +47,7 @@ import { swipeHandlers, SWIPE_STYLE } from "@/lib/swipe";
 import { getSpiderwebForListing } from "@/lib/spiderweb";
 import listingsData from "@/data/listings.json";
 import { Listing } from "@/types/listings";
+import { normalizeListingImages } from "@/lib/listingImages";
 
 const ADVISOR_TEAM = [
   {
@@ -101,20 +102,15 @@ export default function ListingDetailPage() {
   const [formStatus, setFormStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
 
   useEffect(() => {
-    if (staticMatch) {
-      setListing(staticMatch);
-      setIsLoading(false);
-      return;
-    }
     fetch("/api/listings")
       .then((res) => res.json())
       .then((data: Listing[]) => {
-        const found = data.find((l) => l.slug === slug);
+        const found = Array.isArray(data) ? data.find((l) => l.slug === slug) : undefined;
         if (found) setListing(found);
         setIsLoading(false);
       })
       .catch(() => setIsLoading(false));
-  }, [slug, staticMatch]);
+  }, [slug]);
 
   useEffect(() => {
     if (listing) {
@@ -166,13 +162,11 @@ export default function ListingDetailPage() {
     );
   }
 
-  const galleryPhotos: string[] = Array.isArray(listing.images?.gallery) && listing.images.gallery.length > 0
-    ? listing.images.gallery
-    : listing.images?.main
-    ? [listing.images.main]
-    : Array.isArray(listing.images) && listing.images.length > 0
-    ? listing.images.map((img: any) => (typeof img === "string" ? img : img.url))
-    : ["/listings/d-g-residential-1.webp"];
+  const normalizedPhotos = normalizeListingImages(listing.images);
+  const galleryPhotos: string[] =
+    normalizedPhotos.length > 0
+      ? normalizedPhotos.map((p) => p.url)
+      : ["/listings/d-g-residential-1.webp"];
 
   const currentPhoto = galleryPhotos[activePhoto] || galleryPhotos[0];
   const prevPhoto = () => setActivePhoto((p) => (p - 1 + galleryPhotos.length) % galleryPhotos.length);

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { kv_getListings, kv_setListings } from '@/lib/kv';
+import { slugifyListing } from '@/lib/listingImages';
 
 export async function GET() {
   try {
@@ -24,9 +25,22 @@ export async function POST(req: Request) {
     const nextId =
       listings.length > 0 ? Math.max(...listings.map((l: any) => parseInt(l.id, 10) || 0)) + 1 : 1;
 
+    const rawSlug =
+      slugifyListing(body.slug || body.title || body.streetAddress || `listing-${nextId}`) ||
+      `listing-${nextId}`;
+    let uniqueSlug = rawSlug;
+    let counter = 2;
+    while (listings.some((l: any) => l.slug === uniqueSlug)) {
+      uniqueSlug = `${rawSlug}-${counter++}`;
+    }
+
     const newListing = {
       ...body,
       id: nextId.toString(),
+      slug: uniqueSlug,
+      price: body.price || body.askingPrice || body.askingRent || undefined,
+      address: body.address || body.streetAddress || undefined,
+      description: body.description || body.propertyDescription || undefined,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

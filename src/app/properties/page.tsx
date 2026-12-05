@@ -120,13 +120,17 @@ export default function PropertiesPage() {
     syncFeeds();
   }, []);
 
-  // Merge static listings + live KV custom listings without duplicates
-  const seenSlugs = new Set(staticListings.map((l) => l.slug));
-  const mergedListings: Listing[] = [
-    ...staticListings,
-    ...liveKvListings.filter((k) => k.slug && !seenSlugs.has(k.slug)),
-  ].filter((l) => l.editorialStatus !== "draft");
-  const allListings = mergedListings;
+  // Merge static listings + live KV custom listings (preferring live KV edits when slug matches)
+  const listingBySlug = new Map<string, Listing>();
+  for (const s of staticListings) {
+    if (s.slug) listingBySlug.set(s.slug, s);
+  }
+  for (const kvItem of liveKvListings) {
+    if (kvItem.slug) listingBySlug.set(kvItem.slug, kvItem);
+  }
+  const allListings = Array.from(listingBySlug.values()).filter(
+    (l) => l.editorialStatus !== "draft" && l.status !== "Draft"
+  );
 
   // Valuation / Portfolio Review Form State
   const [valForm, setValForm] = useState({

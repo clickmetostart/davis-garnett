@@ -19,12 +19,17 @@ export async function GET(
     }
 
     const buffer = Buffer.from(media.base64, 'base64');
+    const headers: Record<string, string> = {
+      'Content-Type': media.mimeType || 'image/jpeg',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    };
+    if (media.mimeType === 'application/pdf') {
+      const safeName = (media.filename || `${id}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
+      headers['Content-Disposition'] = `inline; filename="${safeName}"`;
+    }
     return new NextResponse(buffer, {
       status: 200,
-      headers: {
-        'Content-Type': media.mimeType || 'image/jpeg',
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      },
+      headers,
     });
   } catch (err) {
     console.error('GET /api/media/[id] error:', err);

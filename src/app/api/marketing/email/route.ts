@@ -3,6 +3,7 @@ import { getAgentSession } from '@/lib/auth';
 import { kv_getLeads } from '@/lib/kv';
 import { escapeHtml, sendEmail, wrapDavisGarnettEmail } from '@/lib/mail';
 import { PORTAL_CONFIG } from '@/lib/portalConfig';
+import { getGmailClientForAdvisor, sendViaConnectedGmail } from '@/lib/googleWorkspace';
 
 function buildAgentSignatureHtml(senderAgent: 'mark' | 'rachael' | 'both'): string {
   const mark = PORTAL_CONFIG.advisors.find((a) => a.key === 'mark')!;
@@ -114,9 +115,30 @@ export async function POST(req: Request) {
         ? rachaelAdvisor.email
         : PORTAL_CONFIG.supportEmail;
 
+    const gmailClient =
+      senderAgent === 'mark' || senderAgent === 'rachael'
+        ? await getGmailClientForAdvisor(senderAgent)
+        : null;
+
     const results = await Promise.all(
-      targets.map((email) =>
-        sendEmail({
+      targets.map(async (email) => {
+        if (gmailClient && (senderAgent === 'mark' || senderAgent === 'rachael')) {
+          try {
+            const gRes = await sendViaConnectedGmail({
+              advisorKey: senderAgent,
+              to: email,
+              subject,
+              html,
+              replyTo,
+            });
+            if (gRes.ok) {
+              return { ok: true, mocked: false };
+            }
+          } catch (err) {
+            console.warn('Connected Gmail send fallback to SMTP/Resend:', err);
+          }
+        }
+        return sendEmail({
           to: email,
           subject,
           html,
@@ -127,8 +149,8 @@ export async function POST(req: Request) {
               : senderAgent === 'rachael'
               ? 'Rachael Garnett | Davis & Garnett'
               : 'Davis & Garnett Advisors',
-        })
-      )
+        });
+      })
     );
 
     const sentCount = results.filter((r) => r.ok).length;

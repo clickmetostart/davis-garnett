@@ -1,44 +1,31 @@
 import { NextResponse } from 'next/server';
-import { google } from 'googleapis';
-import fs from 'fs/promises';
-import path from 'path';
-
-const USERS_FILE = path.join(process.cwd(), 'data/users.json');
+import { getAgentSession } from '@/lib/auth';
+import { getGmailClientForAdvisor, resolveGmailAdvisorKey } from '@/lib/googleWorkspace';
 
 export async function GET(request: Request) {
-  try {
-    const fileContents = await fs.readFile(USERS_FILE, 'utf8');
-    const data = JSON.parse(fileContents);
-    const user = data.users?.[0];
+  const session = await getAgentSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
 
-    if (!user?.googleTokens?.refresh_token) {
-      return NextResponse.json({ error: 'No Gmail connected' }, { status: 401 });
+  try {
+    const { searchParams } = new URL(request.url);
+    const advisorKey = resolveGmailAdvisorKey(session, searchParams.get('account'));
+    const client = await getGmailClientForAdvisor(advisorKey);
+
+    if (!client) {
+      return NextResponse.json({ error: 'No Gmail connected', advisorKey }, { status: 401 });
     }
 
-    const oauth2Client = new google.auth.OAuth2(
-      process.env.GOOGLE_CLIENT_ID,
-      process.env.GOOGLE_CLIENT_SECRET
-    );
-    oauth2Client.setCredentials({ refresh_token: user.googleTokens.refresh_token });
-
-    const gmail = google.gmail({ version: 'v1', auth: oauth2Client });
-    
-    const response = await gmail.users.labels.list({
-      userId: 'me',
-    });
-
+    const response = await client.gmail.users.labels.list({ userId: 'me' });
     const labels = response.data.labels || [];
-    
-    // Sort labels to put system labels first, then custom labels
-    const systemLabels = labels.filter(l => l.type === 'system');
-    const customLabels = labels.filter(l => l.type === 'user');
 
-    return NextResponse.json({ 
-      systemLabels,
-      customLabels
+    return NextResponse.json({
+      systemLabels: labels.filter((l) => l.type === 'system'),
+      customLabels: labels.filter((l) => l.type === 'user'),
     });
   } catch (error: any) {
     console.error('Gmail API Labels Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Unable to load labels' }, { status: 500 });
   }
 }

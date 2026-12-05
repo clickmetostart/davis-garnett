@@ -8,9 +8,10 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/png',
   'image/webp',
   'image/gif',
+  'application/pdf',
 ]);
 
-const MAX_DECODED_BYTES = 4 * 1024 * 1024; // 4 MB
+const MAX_DECODED_BYTES = 6 * 1024 * 1024; // 6 MB
 
 export async function POST(req: Request) {
   const session = await getAgentSession();
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
 
     if (!ALLOWED_MIME_TYPES.has(mimeType)) {
       return NextResponse.json(
-        { error: 'Unsupported image type. Use JPG, PNG, WebP, or GIF.' },
+        { error: 'Unsupported file type. Use JPG, PNG, WebP, GIF, or PDF.' },
         { status: 400 }
       );
     }
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
     const decoded = Buffer.from(base64, 'base64');
     if (decoded.byteLength === 0 || decoded.byteLength > MAX_DECODED_BYTES) {
       return NextResponse.json(
-        { error: 'Image exceeds 4 MB limit after compression. Please choose a smaller photo.' },
+        { error: 'File exceeds 6 MB limit. Please choose a smaller file.' },
         { status: 400 }
       );
     }

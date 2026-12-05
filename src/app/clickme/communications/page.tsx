@@ -15,6 +15,16 @@ function CommunicationsContent() {
   const [customLabels, setCustomLabels] = useState<any[]>([]);
   
   // Auth state
+  const [activeAccount, setActiveAccount] = useState<'mark' | 'rachael'>('mark');
+  const [oauthConfigured, setOauthConfigured] = useState(true);
+  const [oauthRedirectUri, setOauthRedirectUri] = useState('');
+  const [accountConnections, setAccountConnections] = useState<{
+    mark: { connected: boolean; email: string };
+    rachael: { connected: boolean; email: string };
+  }>({
+    mark: { connected: false, email: 'mark@davisgarnettsells.com' },
+    rachael: { connected: false, email: 'rachael@davisgarnettsells.com' },
+  });
   const [isConnected, setIsConnected] = useState(false);
   const [connectedEmail, setConnectedEmail] = useState('');
   const [loading, setLoading] = useState(true);
@@ -105,19 +115,39 @@ function CommunicationsContent() {
     }
   }, [searchParams]);
 
-  const fetchInitialData = async () => {
+  const fetchInitialData = async (accountOverride?: 'mark' | 'rachael') => {
     setLoading(true);
     try {
-      const userRes = await fetch('/api/auth/me');
-      const userData = await userRes.json();
+      const [userRes, statusRes] = await Promise.all([
+        fetch('/api/auth/me'),
+        fetch('/api/auth/google/status'),
+      ]);
+      const userData = await userRes.json().catch(() => ({}));
       const user = userData.user;
       setUserProfile(user);
 
-      if (user?.googleTokens?.refresh_token) {
-        setIsConnected(true);
-        setConnectedEmail(user.googleTokens.email || 'Gmail Connected');
-        fetchLabels();
-        fetchEmails('INBOX');
+      if (statusRes.ok) {
+        const statusData = await statusRes.json();
+        setOauthConfigured(Boolean(statusData.configured));
+        setOauthRedirectUri(statusData.redirectUri || '');
+        if (statusData.connections) {
+          setAccountConnections(statusData.connections);
+        }
+        const selectedKey: 'mark' | 'rachael' =
+          accountOverride || statusData.activeAdvisorKey || 'mark';
+        setActiveAccount(selectedKey);
+        const conn = statusData.connections?.[selectedKey];
+        if (conn?.connected) {
+          setIsConnected(true);
+          setConnectedEmail(conn.email);
+          fetchLabels(selectedKey);
+          fetchEmails('INBOX', undefined, selectedKey);
+        } else {
+          setIsConnected(false);
+          setConnectedEmail('');
+          setThreads([]);
+          setCustomLabels([]);
+        }
       }
 
       const sigRes = await fetch('/api/users/signature');
@@ -141,9 +171,9 @@ function CommunicationsContent() {
     }
   };
 
-  const fetchLabels = async () => {
+  const fetchLabels = async (accountKey: 'mark' | 'rachael' = activeAccount) => {
     try {
-      const res = await fetch('/api/gmail/labels');
+      const res = await fetch(`/api/gmail/labels?account=${accountKey}`);
       if (res.ok) {
         const data = await res.json();
         setCustomLabels(data.customLabels || []);
@@ -153,7 +183,11 @@ function CommunicationsContent() {
     }
   }
 
-  const fetchEmails = async (labelId: string, q?: string) => {
+  const fetchEmails = async (
+    labelId: string,
+    q?: string,
+    accountKey: 'mark' | 'rachael' = activeAccount
+  ) => {
     setIsFetchingThreads(true);
     setActiveThreadId(null);
     try {
@@ -165,7 +199,9 @@ function CommunicationsContent() {
       } else if (labelId === 'WEB_SPAM') {
         url = `/api/email/threads?type=spam`;
       } else {
-        url = q ? `/api/gmail?q=${encodeURIComponent(q)}` : `/api/gmail?labelId=${labelId}`;
+        url = q
+          ? `/api/gmail?account=${accountKey}&q=${encodeURIComponent(q)}`
+          : `/api/gmail?account=${accountKey}&labelId=${labelId}`;
       }
 
       const res = await fetch(url, { cache: 'no-store' });
@@ -195,7 +231,7 @@ function CommunicationsContent() {
     const left = window.innerWidth / 2 - w / 2;
     const top = window.innerHeight / 2 - h / 2;
     window.open(
-      '/api/auth/google?returnTo=/close-popup',
+      `/api/auth/google?account=${activeAccount}&returnTo=/close-popup`,
       'GoogleAuth',
       `width=${w},height=${h},top=${top},left=${left}`
     );
@@ -204,7 +240,7 @@ function CommunicationsContent() {
       if (e.origin !== window.location.origin) return;
       if (e.data === 'AUTH_SUCCESS') {
         window.removeEventListener('message', handleMessage);
-        fetchInitialData();
+        fetchInitialData(activeAccount);
         if (isActive) nextStep();
       }
     };
@@ -212,14 +248,15 @@ function CommunicationsContent() {
   };
 
   const handleDisconnectGoogle = async () => {
-    if (!confirm('Are you sure you want to disconnect your Google account?')) return;
+    if (!confirm(`Disconnect ${accountConnections[activeAccount].email} from ClickMe?`)) return;
     try {
-      const res = await fetch('/api/auth/google/disconnect', { method: 'POST' });
+      const res = await fetch('/api/auth/google/disconnect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account: activeAccount }),
+      });
       if (res.ok) {
-        setIsConnected(false);
-        setConnectedEmail('');
-        setThreads([]);
-        setCustomLabels([]);
+        await fetchInitialData(activeAccount);
         setActiveThreadId(null);
         setActiveView('inbox');
         setActiveLabelId('INBOX');
@@ -280,7 +317,7 @@ function CommunicationsContent() {
       const res = await fetch('/api/gmail/trash', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threadId })
+        body: JSON.stringify({ threadId, account: activeAccount })
       });
       if (res.ok) {
         setThreads(threads.filter(t => t.id !== threadId));
@@ -344,7 +381,7 @@ function CommunicationsContent() {
       officePhone: userProfile.officePhone || '',
       faxPhone: userProfile.faxPhone || '',
       email: userProfile.email || '',
-      website: 'www.clickme.life',
+      website: 'www.davisgarnettsells.com',
       address: userProfile.address || '',
       reviewLink: '',
       avatar: userProfile.avatarUrl || '',
@@ -392,6 +429,7 @@ function CommunicationsContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...composeData,
+          account: activeAccount,
           message: finalMessage
         })
       });
@@ -440,6 +478,7 @@ function CommunicationsContent() {
         body: JSON.stringify({
           to: activeThread.from.match(/<([^>]+)>/)?.[1] || activeThread.from,
           subject: activeThread.subject.startsWith('Re:') ? activeThread.subject : `Re: ${activeThread.subject}`,
+          account: activeAccount,
           message: finalMessage,
           threadId: activeThread.id
         })
@@ -494,9 +533,38 @@ function CommunicationsContent() {
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#f9fafb', height: '100vh', fontFamily: "'Inter', sans-serif" }}>
       {/* Header */}
-      <div style={{ padding: '1.5rem 2rem', background: '#fff', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-        <div>
+      <div style={{ padding: '1.25rem 2rem', background: '#fff', borderBottom: '1px solid #e5e7eb', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#111827' }}>Communications</h1>
+          <div style={{ display: 'flex', gap: '0.4rem', background: '#f3f4f6', padding: '0.25rem', borderRadius: '10px' }}>
+            {(['mark', 'rachael'] as const).map((key) => {
+              const info = accountConnections[key];
+              const selected = activeAccount === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => fetchInitialData(key)}
+                  style={{
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '0.4rem 0.75rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    background: selected ? '#111827' : 'transparent',
+                    color: selected ? '#D4AF37' : '#4b5563',
+                  }}
+                >
+                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: info?.connected ? '#10b981' : '#9ca3af' }} />
+                  {key === 'mark' ? 'Mark' : 'Rachael'} ({info?.email || `${key}@davisgarnettsells.com`})
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           {isConnected ? (
@@ -509,11 +577,17 @@ function CommunicationsContent() {
             </div>
           ) : (
             <button id="btn-connect-gmail" onClick={handleConnectGmail} style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}>
-              Connect Gmail
+              Connect {activeAccount === 'mark' ? 'mark@davisgarnettsells.com' : 'rachael@davisgarnettsells.com'}
             </button>
           )}
         </div>
       </div>
+
+      {!oauthConfigured && (
+        <div style={{ padding: '0.75rem 2rem', background: '#fffbeb', borderBottom: '1px solid #fde68a', fontSize: '0.8rem', color: '#78350f' }}>
+          <strong>Google Workspace OAuth setup needed in Vercel:</strong> Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> with redirect URI <code>{oauthRedirectUri || 'https://www.davisgarnettsells.com/api/auth/google/callback'}</code>, then click Connect above.
+        </div>
+      )}
 
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         

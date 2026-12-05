@@ -3,9 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Building, Home, MapPin, Search, Plus, Filter, MoreVertical, Edit, Globe, UploadCloud } from 'lucide-react';
+import { Building, Home, MapPin, Search, Plus, Filter, Trash2, Edit, Globe, UploadCloud, Image as ImageIcon } from 'lucide-react';
 import { Listing } from '@/types/listings';
 import ListingImporterModal from '@/components/ListingImporterModal';
+import { getListingPhotoCount, getPrimaryListingImage } from '@/lib/listingImages';
 
 export default function ListingsManagerPage() {
   const router = useRouter();
@@ -37,6 +38,20 @@ export default function ListingsManagerPage() {
       .catch(console.error);
   }, [isImportModalOpen]); // refetch when modal closes
 
+  const handleDeleteListing = async (listing: Listing) => {
+    if (!confirm(`Delete "${listing.title || listing.streetAddress || 'this listing'}"?`)) return;
+    try {
+      const res = await fetch(`/api/listings/${listing.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setListings((prev) => prev.filter((l) => l.id !== listing.id));
+      } else {
+        alert('Unable to delete listing right now.');
+      }
+    } catch {
+      alert('Network error deleting listing.');
+    }
+  };
+
   const filteredListings = listings.filter(listing => {
     const matchesSearch = (listing.title || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
                           (listing.city || '').toLowerCase().includes(searchQuery.toLowerCase());
@@ -57,10 +72,10 @@ export default function ListingsManagerPage() {
         <div className="flex gap-4">
           <button 
             onClick={() => setIsImportModalOpen(true)}
-            className="bg-white border border-gray-300 hover:border-black text-gray-800 px-6 py-3 rounded-lg font-bold flex items-center gap-2 transition-colors shadow-sm"
+            className="bg-white border border-gray-300 hover:border-black text-gray-800 px-6 py-3 rounded-lg font-bold flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
           >
             <UploadCloud className="w-5 h-5 text-gray-500" />
-            Import Web Listing
+            Scan MLS / Import URL
           </button>
           <Link 
             href="/clickme/listings/add" 
@@ -118,12 +133,15 @@ export default function ListingsManagerPage() {
         <div className="flex justify-center py-20 text-gray-400">Loading listings...</div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          {filteredListings.map(listing => (
+          {filteredListings.map(listing => {
+            const heroUrl = getPrimaryListingImage(listing.images);
+            const photoCount = getListingPhotoCount(listing.images);
+            return (
             <div key={listing.id} className="bg-white border border-gray-200 rounded-xl p-6 flex flex-col md:flex-row gap-6 hover:shadow-xl transition-shadow group">
               {/* Image */}
               <div className="w-full md:w-48 h-48 bg-gray-100 rounded-lg overflow-hidden shrink-0 relative">
-                {listing.images?.[0]?.url ? (
-                  <img src={listing.images[0].url} alt={listing.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                {heroUrl ? (
+                  <img src={heroUrl} alt={listing.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-gray-300">
                     <Home className="w-8 h-8" />
@@ -132,6 +150,12 @@ export default function ListingsManagerPage() {
                 {listing.featured && (
                   <div className="absolute top-2 left-2 bg-[#D4AF37] text-black text-xs font-bold px-2 py-1 rounded uppercase tracking-wider">
                     Featured
+                  </div>
+                )}
+                {photoCount > 0 && (
+                  <div className="absolute top-2 right-2 bg-black/70 text-white text-[10px] font-bold px-2 py-0.5 rounded inline-flex items-center gap-1">
+                    <ImageIcon className="w-3 h-3 text-[#D4AF37]" />
+                    {photoCount}
                   </div>
                 )}
                 {listing.folder && (
@@ -146,15 +170,27 @@ export default function ListingsManagerPage() {
               <div className="flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex justify-between items-start mb-2">
-                    <span className={`text-xs font-bold uppercase tracking-wider px-2 py-1 rounded-full ${listing.category === 'Commercial' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>
-                      {listing.category || 'Unknown'}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`text-xs font-bold uppercase tracking-wider px-2 py-1 rounded-full ${listing.category === 'Commercial' ? 'bg-blue-100 text-blue-800' : listing.category === 'Land' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}`}>
+                        {listing.category || 'Unknown'}
+                      </span>
+                      {listing.mlsId && (
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                          MLS# {listing.mlsId}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-gray-500 uppercase flex items-center gap-1">
                         <span className={`w-2 h-2 rounded-full block ${listing.status === 'Active' ? 'bg-green-500' : listing.status === 'Draft' ? 'bg-gray-400' : 'bg-yellow-500'}`}></span> {listing.status || 'Draft'}
                       </span>
-                      <button className="p-1 text-gray-400 hover:text-black transition-colors rounded-md hover:bg-gray-100">
-                        <MoreVertical className="w-4 h-4" />
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteListing(listing)}
+                        title="Delete listing"
+                        className="p-1 text-gray-400 hover:text-red-600 transition-colors rounded-md hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -195,7 +231,7 @@ export default function ListingsManagerPage() {
                   <Link href={`/clickme/marketing?fromListing=${listing.id}`} className="py-2 px-3 text-xs font-semibold text-white bg-[#111111] hover:bg-[#D4AF37] hover:text-[#111111] rounded-md transition-colors flex justify-center items-center">
                     Market
                   </Link>
-                  {listing.featured && listing.status === 'Active' && (
+                  {(listing.status === 'Active' || listing.status === 'Sold') && listing.slug && (
                     <Link href={`/listings/${listing.slug}`} target="_blank" className="w-full text-center py-2 text-xs font-semibold text-black bg-gray-100 hover:bg-gray-200 rounded-md transition-colors flex items-center justify-center gap-1">
                       <Globe className="w-3.5 h-3.5" /> View Live
                     </Link>
@@ -203,7 +239,8 @@ export default function ListingsManagerPage() {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
           {filteredListings.length === 0 && (
             <div className="col-span-full py-20 text-center text-gray-500 border-2 border-dashed border-gray-200 rounded-xl">
               <Building className="w-12 h-12 mx-auto mb-4 text-gray-300" />

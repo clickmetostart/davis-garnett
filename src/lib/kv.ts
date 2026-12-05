@@ -58,6 +58,7 @@ export const KEYS = {
   cmsContent: 'dg:cms_content',
   drips: 'dg:drips',
   mediaPrefix: 'dg:media:',
+  gmailTokenPrefix: 'dg:gmail_tokens:',
 } as const;
 
 async function readSeedJson<T>(filename: string, fallback: T): Promise<T> {
@@ -444,5 +445,103 @@ export async function kv_getMedia(id: string): Promise<StoredMedia | null> {
   }
   const store = await readLocalMediaStore();
   return store[safeId] || null;
+}
+
+/* ── Per-Advisor Google Workspace / Gmail OAuth Token Store ── */
+
+export type GmailAdvisorKey = 'mark' | 'rachael';
+
+export interface GmailConnectionRecord {
+  advisorKey: GmailAdvisorKey;
+  email: string;
+  refreshToken: string;
+  accessToken?: string;
+  expiryDate?: number;
+  scope?: string;
+  connectedAt: string;
+  connectedBy?: string;
+}
+
+const LOCAL_GMAIL_FILE = 'gmail_tokens.json';
+
+async function readLocalGmailStore(): Promise<Partial<Record<GmailAdvisorKey, GmailConnectionRecord>>> {
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'data', LOCAL_GMAIL_FILE);
+    const raw = await fs.readFile(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeLocalGmailStore(
+  store: Partial<Record<GmailAdvisorKey, GmailConnectionRecord>>
+): Promise<void> {
+  try {
+    const dataDir = path.join(process.cwd(), 'src', 'data');
+    await fs.mkdir(dataDir, { recursive: true });
+    await fs.writeFile(path.join(dataDir, LOCAL_GMAIL_FILE), JSON.stringify(store, null, 2), 'utf8');
+  } catch (err) {
+    console.warn(`Local Gmail token write fallback failed:`, err);
+  }
+}
+
+export async function kv_getGmailConnection(
+  advisorKey: GmailAdvisorKey
+): Promise<GmailConnectionRecord | null> {
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const val = await redis.get<GmailConnectionRecord>(`${KEYS.gmailTokenPrefix}${advisorKey}`);
+      if (val && typeof val === 'object' && val.refreshToken) {
+        return val;
+      }
+    } catch (err) {
+      console.error(`Redis GET failed for ${KEYS.gmailTokenPrefix}${advisorKey}:`, err);
+    }
+  }
+  const store = await readLocalGmailStore();
+  return store[advisorKey] || null;
+}
+
+export async function kv_setGmailConnection(record: GmailConnectionRecord): Promise<void> {
+  const redis = getRedis();
+  if (redis) {
+    try {
+      await redis.set(`${KEYS.gmailTokenPrefix}${record.advisorKey}`, record);
+      return;
+    } catch (err) {
+      console.error(`Redis SET failed for ${KEYS.gmailTokenPrefix}${record.advisorKey}:`, err);
+    }
+  }
+  const store = await readLocalGmailStore();
+  store[record.advisorKey] = record;
+  await writeLocalGmailStore(store);
+}
+
+export async function kv_deleteGmailConnection(advisorKey: GmailAdvisorKey): Promise<void> {
+  const redis = getRedis();
+  if (redis) {
+    try {
+      await redis.del(`${KEYS.gmailTokenPrefix}${advisorKey}`);
+      return;
+    } catch (err) {
+      console.error(`Redis DEL failed for ${KEYS.gmailTokenPrefix}${advisorKey}:`, err);
+    }
+  }
+  const store = await readLocalGmailStore();
+  delete store[advisorKey];
+  await writeLocalGmailStore(store);
+}
+
+export async function kv_getAllGmailConnections(): Promise<
+  Record<GmailAdvisorKey, GmailConnectionRecord | null>
+> {
+  const [mark, rachael] = await Promise.all([
+    kv_getGmailConnection('mark'),
+    kv_getGmailConnection('rachael'),
+  ]);
+  return { mark, rachael };
 }
 
