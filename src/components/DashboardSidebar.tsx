@@ -690,6 +690,12 @@ function DashboardSidebarInner() {
         </Link>
         <div className="flex items-center gap-2">
           <Link
+            href="/clickme/crm"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold"
+          >
+            CRM
+          </Link>
+          <Link
             href="/clickme/projects"
             className="px-2.5 py-1.5 rounded-lg bg-[#e6fffa] text-[#319795] text-xs font-bold"
           >
@@ -725,7 +731,7 @@ function DashboardSidebarInner() {
       <aside
         className="hidden lg:flex flex-col shrink-0 bg-white border-r border-gray-200"
         style={{
-          width: isExpanded ? '285px' : '78px',
+          width: isExpanded ? '244px' : '78px',
           boxShadow: '4px 0 15px rgba(0,0,0,0.02)',
           zIndex: 10,
           transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',

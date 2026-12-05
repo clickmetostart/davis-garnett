@@ -554,9 +554,9 @@ function CommunicationsContent() {
   }
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#f9fafb', height: '100vh', fontFamily: "'Inter', sans-serif" }}>
+    <div className="flex-1 flex flex-col bg-[#f9fafb] min-h-screen lg:h-screen font-sans">
       {/* Header */}
-      <div style={{ padding: '1.25rem 2rem', background: '#fff', borderBottom: '1px solid #e5e7eb', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexShrink: 0 }}>
+      <div className="px-4 py-3 sm:px-6 sm:py-4 bg-white border-b border-gray-200 flex flex-wrap justify-between items-center gap-3 shrink-0">
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#111827' }}>Communications</h1>
           <div style={{ display: 'flex', gap: '0.4rem', background: '#f3f4f6', padding: '0.25rem', borderRadius: '10px' }}>
@@ -634,10 +634,10 @@ function CommunicationsContent() {
         </div>
       )}
 
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div className="flex flex-col lg:flex-row flex-1 lg:overflow-hidden">
         
         {/* --- LEFT SIDEBAR (Folders / Labels) --- */}
-        <div style={{ width: '250px', background: '#fff', borderRight: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', padding: '1.5rem 1rem', flexShrink: 0, overflowY: 'auto' }}>
+        <div className="w-full lg:w-[240px] bg-white border-b lg:border-b-0 lg:border-r border-gray-200 flex flex-col p-3 sm:p-4 shrink-0 lg:overflow-y-auto">
           <button 
             onClick={() => setActiveView('compose')}
             style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.8rem 1rem', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginBottom: '1.5rem', fontSize: '0.95rem', boxShadow: '0 4px 6px -1px rgba(37, 99, 235, 0.2)' }}
@@ -711,7 +711,11 @@ function CommunicationsContent() {
           ) : activeView === 'inbox' ? (
             <>
               {/* Thread List Pane */}
-              <div style={{ width: activeThreadId ? '350px' : '100%', borderRight: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', background: '#fff', transition: 'width 0.3s' }}>
+              <div
+                className={`${
+                  activeThreadId ? 'hidden lg:flex lg:w-[340px]' : 'flex w-full'
+                } border-r border-gray-200 flex-col bg-white shrink-0`}
+              >
                 <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid #e5e7eb', background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontWeight: 800, color: '#111827', fontSize: '1.1rem' }}>
                     {activeLabelId === 'INBOX' ? 'Inbox' : activeLabelId === 'SENT' ? 'Sent' : activeLabelId === 'TRASH' ? 'Trash' : activeLabelId === 'DRAFT' ? 'Drafts' : activeLabelId === 'WEB_GENERAL' ? 'Web Form Submissions: General' : activeLabelId === 'WEB_APPLY' ? 'Web Form Submissions: Apply Flow' : activeLabelId === 'WEB_SPAM' ? 'Web Form Submissions: Spam' : customLabels.find(l => l.id === activeLabelId)?.name || 'Mails'}
@@ -796,9 +800,16 @@ function CommunicationsContent() {
 
               {/* Thread Detail Pane */}
               {activeThreadId && (
-                <div style={{ flex: 1, background: '#fff', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                  <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ overflow: 'hidden' }}>
+                <div className="flex-1 bg-white flex flex-col overflow-hidden min-w-0">
+                  <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-200 flex flex-wrap justify-between items-center gap-2">
+                    <div className="overflow-hidden min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveThreadId(null)}
+                        className="lg:hidden inline-flex items-center gap-1 text-xs font-bold text-[#319795] mb-1"
+                      >
+                        &larr; Back to Threads
+                      </button>
                       <h3 style={{ margin: '0 0 0.25rem 0', color: '#111827', fontSize: '1.3rem', fontWeight: 800, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{activeThread?.subject}</h3>
                       <div style={{ fontSize: '0.85rem', color: '#6b7280' }}>Between you and {activeThread?.from.match(/<([^>]+)>/)?.[1] || activeThread?.from}</div>
                     </div>

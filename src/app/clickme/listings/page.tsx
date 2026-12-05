@@ -61,15 +61,15 @@ export default function ListingsManagerPage() {
   });
 
   return (
-    <div className="flex-1 p-8 bg-[#f9fafb] text-[#111827] h-screen overflow-y-auto font-sans">
+    <div className="flex-1 p-4 sm:p-6 lg:p-8 bg-[#f9fafb] text-[#111827] min-h-screen font-sans">
       <ListingImporterModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} />
 
-      <header className="flex justify-between items-end mb-8">
+      <header className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 mb-6 sm:mb-8">
         <div>
-          <h1 className="text-3xl font-bold mb-2">Listings Manager</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold mb-1">Listings Manager</h1>
           <p className="text-gray-500 text-sm">Manage your commercial and residential property inventory.</p>
         </div>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-2.5 sm:gap-4">
           <button 
             onClick={() => setIsImportModalOpen(true)}
             className="bg-white border border-gray-300 hover:border-black text-gray-800 px-6 py-3 rounded-lg font-bold flex items-center gap-2 transition-colors shadow-sm cursor-pointer"

@@ -59,6 +59,8 @@ export const KEYS = {
   drips: 'dg:drips',
   mediaPrefix: 'dg:media:',
   gmailTokenPrefix: 'dg:gmail_tokens:',
+  clientChatPrefix: 'dg:client_chat:',
+  chatTokenPrefix: 'dg:chat_token:',
 } as const;
 
 async function readSeedJson<T>(filename: string, fallback: T): Promise<T> {
@@ -543,5 +545,128 @@ export async function kv_getAllGmailConnections(): Promise<
     kv_getGmailConnection('rachael'),
   ]);
   return { mark, rachael };
+}
+
+/* ── Opt-In VIP Client Instant Messaging Store ── */
+
+export interface ClientChatMessage {
+  id: string;
+  sender: 'client' | 'advisor';
+  senderName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ClientChatThread {
+  leadId: string;
+  token: string;
+  enabled: boolean;
+  messages: ClientChatMessage[];
+  unreadForTeam: number;
+  updatedAt: string;
+  enabledAt?: string;
+}
+
+const LOCAL_CLIENT_CHATS_FILE = 'client_chats.json';
+
+interface LocalClientChatsStore {
+  byLead: Record<string, ClientChatThread>;
+  tokens: Record<string, string>;
+}
+
+async function readLocalClientChatsStore(): Promise<LocalClientChatsStore> {
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'data', LOCAL_CLIENT_CHATS_FILE);
+    const raw = await fs.readFile(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      byLead: parsed?.byLead && typeof parsed.byLead === 'object' ? parsed.byLead : {},
+      tokens: parsed?.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {},
+    };
+  } catch {
+    return { byLead: {}, tokens: {} };
+  }
+}
+
+async function writeLocalClientChatsStore(store: LocalClientChatsStore): Promise<void> {
+  try {
+    const dirPath = path.join(process.cwd(), 'src', 'data');
+    await fs.mkdir(dirPath, { recursive: true });
+    await fs.writeFile(
+      path.join(dirPath, LOCAL_CLIENT_CHATS_FILE),
+      JSON.stringify(store, null, 2),
+      'utf8'
+    );
+  } catch (err) {
+    console.warn(`Unable to write local ${LOCAL_CLIENT_CHATS_FILE}:`, err);
+  }
+}
+
+export async function kv_getClientChat(leadId: string): Promise<ClientChatThread | null> {
+  const key = `${KEYS.clientChatPrefix}${String(leadId)}`;
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const val = await redis.get<ClientChatThread>(key);
+      if (val && typeof val === 'object') return val;
+    } catch (err) {
+      console.error(`Redis GET failed for ${key}:`, err);
+    }
+  }
+  const store = await readLocalClientChatsStore();
+  return store.byLead[String(leadId)] || null;
+}
+
+export async function kv_saveClientChat(thread: ClientChatThread): Promise<void> {
+  const leadKey = String(thread.leadId);
+  const redis = getRedis();
+  if (redis) {
+    try {
+      await redis.set(`${KEYS.clientChatPrefix}${leadKey}`, thread);
+      if (thread.token) {
+        await redis.set(`${KEYS.chatTokenPrefix}${thread.token}`, leadKey);
+      }
+      return;
+    } catch (err) {
+      console.error(`Redis SET failed for ${KEYS.clientChatPrefix}${leadKey}:`, err);
+    }
+  }
+  const store = await readLocalClientChatsStore();
+  store.byLead[leadKey] = thread;
+  if (thread.token) {
+    store.tokens[thread.token] = leadKey;
+  }
+  await writeLocalClientChatsStore(store);
+}
+
+export async function kv_resolveChatToken(token: string): Promise<string | null> {
+  if (!token) return null;
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const val = await redis.get<string>(`${KEYS.chatTokenPrefix}${token}`);
+      if (val) return String(val);
+    } catch (err) {
+      console.error(`Redis GET failed for ${KEYS.chatTokenPrefix}${token}:`, err);
+    }
+  }
+  const store = await readLocalClientChatsStore();
+  return store.tokens[token] || null;
+}
+
+export async function kv_deleteChatToken(token: string): Promise<void> {
+  if (!token) return;
+  const redis = getRedis();
+  if (redis) {
+    try {
+      await redis.del(`${KEYS.chatTokenPrefix}${token}`);
+      return;
+    } catch (err) {
+      console.error(`Redis DEL failed for ${KEYS.chatTokenPrefix}${token}:`, err);
+    }
+  }
+  const store = await readLocalClientChatsStore();
+  delete store.tokens[token];
+  await writeLocalClientChatsStore(store);
 }
 
