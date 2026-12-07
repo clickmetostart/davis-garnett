@@ -15,6 +15,9 @@ import {
   Sparkles,
   Archive,
   FolderOpen,
+  Folder,
+  ChevronRight,
+  X,
 } from "lucide-react";
 import { GUIDES, QUESTIONS, AREAS, EVENTS, ARTICLES } from "@/data/knowledgeHub";
 import { LIVE_GUIDED_TOURS } from "@/data/tours";
@@ -25,6 +28,15 @@ import type { CmsPost } from "@/types/cms";
 import { compressImageForUpload } from "@/lib/clientImage";
 
 type ReviewStatus = ImageReviewRecord["status"];
+
+interface BrandAssetItem {
+  id: string;
+  name: string;
+  url: string | null;
+  size: number;
+  type: string;
+  isDirectory: boolean;
+}
 
 interface ReviewItem {
   id: string;
@@ -457,6 +469,12 @@ export default function ImageReviewPage() {
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [copiedReport, setCopiedReport] = useState(false);
   const [placeholderAddedToAssets, setPlaceholderAddedToAssets] = useState(false);
+  const [assetPickerItem, setAssetPickerItem] = useState<ReviewItem | null>(null);
+  const [assetPickerPath, setAssetPickerPath] = useState<string[]>([]);
+  const [assetPickerItems, setAssetPickerItems] = useState<BrandAssetItem[]>([]);
+  const [assetPickerLoading, setAssetPickerLoading] = useState(false);
+  const [assetPickerError, setAssetPickerError] = useState("");
+  const [assetPickerSearch, setAssetPickerSearch] = useState("");
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const allItems: ReviewItem[] = useMemo(() => {
@@ -803,6 +821,58 @@ export default function ImageReviewPage() {
       // ignore
     }
   };
+
+  const loadAssetPickerFolder = async (pathSegments: string[]) => {
+    setAssetPickerLoading(true);
+    setAssetPickerError("");
+    try {
+      const res = await fetch(`/api/assets?path=${encodeURIComponent(pathSegments.join("/"))}`);
+      if (!res.ok) {
+        setAssetPickerError("Could not load Brand Assets Library. Please make sure you are signed in.");
+        setAssetPickerItems([]);
+        return;
+      }
+      const data = await res.json();
+      setAssetPickerItems(Array.isArray(data) ? data : []);
+    } catch {
+      setAssetPickerError("Network error loading Brand Assets.");
+      setAssetPickerItems([]);
+    } finally {
+      setAssetPickerLoading(false);
+    }
+  };
+
+  const openAssetPicker = (item: ReviewItem) => {
+    setAssetPickerItem(item);
+    setAssetPickerPath([]);
+    setAssetPickerSearch("");
+    void loadAssetPickerFolder([]);
+  };
+
+  const navigateAssetPicker = (nextPath: string[]) => {
+    setAssetPickerPath(nextPath);
+    void loadAssetPickerFolder(nextPath);
+  };
+
+  const handleSelectFromAssetLibrary = (asset: BrandAssetItem) => {
+    if (!assetPickerItem || !asset.url) return;
+    updateRecord(assetPickerItem.id, {
+      status: "replaced",
+      replacementUrl: asset.url,
+      usePlaceholder: false,
+    });
+    setAssetPickerItem(null);
+  };
+
+  const visiblePickerAssets = useMemo(() => {
+    const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "svg"]);
+    const q = assetPickerSearch.trim().toLowerCase();
+    return assetPickerItems.filter((a) => {
+      if (!a.isDirectory && !IMAGE_EXTS.has((a.type || "").toLowerCase())) return false;
+      if (q && !a.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [assetPickerItems, assetPickerSearch]);
 
   const archiveExistingPhotos = () => {
     const next = { ...records };
@@ -1232,17 +1302,26 @@ export default function ImageReviewPage() {
 
                       <button
                         type="button"
-                        onClick={() => handleUseImageHolder(item)}
-                        className={`flex-1 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer border ${
-                          rec?.usePlaceholder
-                            ? "bg-[#D4AF37] text-[#111] border-[#D4AF37]"
-                            : "bg-[#fdfaf0] hover:bg-[#D4AF37]/25 text-[#111] border-[#D4AF37]/60"
-                        }`}
+                        onClick={() => openAssetPicker(item)}
+                        className="flex-1 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 bg-[#fdfaf0] hover:bg-[#D4AF37]/25 text-[#111] border border-[#D4AF37]/60 transition-colors cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[#9A7D3A]" />
-                        Use Image Holder
+                        <FolderOpen className="w-3.5 h-3.5 text-[#9A7D3A]" />
+                        Choose from Assets
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleUseImageHolder(item)}
+                      className={`w-full py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer border ${
+                        rec?.usePlaceholder
+                          ? "bg-[#D4AF37] text-[#111] border-[#D4AF37]"
+                          : "bg-white hover:bg-[#D4AF37]/15 text-[#111]/75 border-[#111]/12"
+                      }`}
+                    >
+                      <Sparkles className="w-3 h-3 text-[#9A7D3A]" />
+                      {rec?.usePlaceholder ? "Using Image Holder" : "Use Brand Image Holder"}
+                    </button>
 
                     <div className="flex items-center gap-2">
                       <button
@@ -1286,6 +1365,153 @@ export default function ImageReviewPage() {
           </div>
         )}
       </div>
+
+      {/* Choose from Asset Library Modal */}
+      {assetPickerItem && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#111]/12 shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 bg-[#fbfbf9] border-b border-[#111]/10 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A7D3A] block">
+                  Website Brand Assets Picker
+                </span>
+                <h2 className="font-aiveritas text-xl text-[#111] truncate">
+                  Replace: {assetPickerItem.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssetPickerItem(null)}
+                className="p-2 rounded-full hover:bg-[#111]/5 text-[#111]/70 cursor-pointer shrink-0"
+                aria-label="Close asset picker"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="px-6 py-3 border-b border-[#111]/8 flex flex-wrap items-center justify-between gap-3 bg-white">
+              <div className="flex items-center flex-wrap gap-1 text-xs font-semibold text-[#111]/70">
+                <button
+                  type="button"
+                  onClick={() => navigateAssetPicker([])}
+                  className={`px-2 py-1 rounded hover:bg-[#f5f3ef] cursor-pointer ${
+                    assetPickerPath.length === 0 ? "text-[#111] font-bold" : ""
+                  }`}
+                >
+                  All Brand Assets
+                </button>
+                {assetPickerPath.map((seg, idx) => (
+                  <React.Fragment key={`${seg}-${idx}`}>
+                    <ChevronRight className="w-3.5 h-3.5 text-[#111]/35" />
+                    <button
+                      type="button"
+                      onClick={() => navigateAssetPicker(assetPickerPath.slice(0, idx + 1))}
+                      className={`px-2 py-1 rounded hover:bg-[#f5f3ef] cursor-pointer ${
+                        idx === assetPickerPath.length - 1 ? "text-[#111] font-bold" : ""
+                      }`}
+                    >
+                      {seg}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-[#111]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={assetPickerSearch}
+                  onChange={(e) => setAssetPickerSearch(e.target.value)}
+                  placeholder="Filter assets..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#111]/15 text-xs focus:outline-none focus:border-[#D4AF37]"
+                />
+              </div>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1 bg-[#fbfbf9]">
+              {assetPickerLoading ? (
+                <div className="py-16 text-center text-sm text-[#111]/60">
+                  Loading Brand Assets...
+                </div>
+              ) : assetPickerError ? (
+                <div className="py-12 text-center text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-4">
+                  {assetPickerError}
+                </div>
+              ) : visiblePickerAssets.length === 0 ? (
+                <div className="py-14 text-center space-y-3">
+                  <p className="text-sm text-[#111]/65">No images or folders match this view.</p>
+                  <Link
+                    href="/clickme/assets"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#111] text-[#D4AF37] text-xs font-bold uppercase tracking-wider"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    Open Asset Library to Upload
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                  {visiblePickerAssets.map((asset) =>
+                    asset.isDirectory ? (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        onClick={() => navigateAssetPicker([...assetPickerPath, asset.name])}
+                        className="group p-4 rounded-xl bg-white border border-[#111]/10 hover:border-[#D4AF37] text-left transition-all cursor-pointer flex flex-col justify-between aspect-[4/3]"
+                      >
+                        <Folder className="w-8 h-8 text-[#9A7D3A] group-hover:scale-105 transition-transform" />
+                        <div>
+                          <div className="text-xs font-bold text-[#111] truncate">{asset.name}</div>
+                          <div className="text-[10px] text-[#111]/50 uppercase tracking-wider mt-0.5">
+                            Open Folder
+                          </div>
+                        </div>
+                      </button>
+                    ) : (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        onClick={() => handleSelectFromAssetLibrary(asset)}
+                        className="group rounded-xl overflow-hidden bg-white border border-[#111]/10 hover:border-[#D4AF37] hover:shadow-lg text-left transition-all cursor-pointer flex flex-col"
+                      >
+                        <div className="relative aspect-[4/3] w-full bg-[#111]/5 overflow-hidden">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={asset.url || ""}
+                            alt={asset.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <span className="absolute inset-x-0 bottom-0 py-1.5 bg-black/75 text-[#D4AF37] text-[10px] font-bold uppercase tracking-wider text-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            Select Image
+                          </span>
+                        </div>
+                        <div className="p-2.5">
+                          <div className="text-[11px] font-bold text-[#111] truncate" title={asset.name}>
+                            {asset.name}
+                          </div>
+                          <div className="text-[10px] text-[#111]/50 uppercase mt-0.5">
+                            {asset.type}
+                          </div>
+                        </div>
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-3 bg-white border-t border-[#111]/10 flex items-center justify-between text-xs text-[#111]/60">
+              <span>Need to add more files?</span>
+              <Link
+                href="/clickme/assets"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 font-bold text-[#9A7D3A] hover:text-[#111]"
+              >
+                Manage Website Brand Assets <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
