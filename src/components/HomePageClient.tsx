@@ -4,13 +4,12 @@ import { useRef, useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, useScroll, useTransform, useMotionValueEvent } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import {
   ArrowRight,
   Star,
   PlayCircle,
   ChevronDown,
-  ChevronsDown,
   ChevronLeft,
   ChevronRight,
   MessageCircleQuestion,
@@ -56,23 +55,10 @@ function DesktopTeamTriptych() {
   const sideTextOpacity = useTransform(scrollYProgress, [0, 0.45, 0.74, 1], [0, 0, 1, 1]);
   const sideTextY = useTransform(scrollYProgress, [0, 0.45, 0.74, 1], [20, 20, 0, 0]);
 
-  // Scroll-cue visibility (shown while scrolling down, hidden cleanly when scrolling back up)
-  const [showDownCues, setShowDownCues] = useState(true);
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const prev = scrollYProgress.getPrevious() ?? 0;
-    if (latest <= 0.02) {
-      setShowDownCues(true);
-    } else if (latest > prev + 0.0005) {
-      setShowDownCues(true);
-    } else if (latest < prev - 0.0005) {
-      setShowDownCues(false);
-    }
-  });
-
-  const cueIntroOpacity = useTransform(scrollYProgress, [0, 0.14, 0.30, 1], [1, 1, 0, 0]);
-  const introProgressScale = useTransform(scrollYProgress, [0, 0.28], [0.08, 1]);
-  const cueOutroOpacity = useTransform(scrollYProgress, [0, 0.58, 0.74, 0.94, 1], [0, 0, 1, 1, 0]);
-  const outroProgressScale = useTransform(scrollYProgress, [0.66, 0.95], [0.08, 1]);
+  // Continuous scroll cue (visible across the entire section scrolling down or up — mouse icon only, no directional arrows)
+  const introLabelOpacity = useTransform(scrollYProgress, [0, 0.32, 0.44, 1], [1, 1, 0, 0]);
+  const mainLabelOpacity = useTransform(scrollYProgress, [0, 0.36, 0.48, 1], [0, 0, 1, 1]);
+  const fullProgressScale = useTransform(scrollYProgress, [0, 1], [0.06, 1]);
 
   // Proportional 4:5 portrait cards that stay bold on large desktops while still fitting 1280x720 laptops side-by-side
   const cardSizeStyle = {
@@ -190,67 +176,51 @@ function DesktopTeamTriptych() {
           </motion.div>
         </motion.div>
 
-        {/* Frameless Bouncing Scroll Cue + Live Progress Line (Phase 1: Intro -> 3-Card Split) */}
+        {/* Persistent Bidirectional Scroll Cue + Live Progress Line (Mouse icon only, visible to the very end) */}
         <div
-          className={`absolute bottom-4 xl:bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none transition-opacity duration-300 ${
-            showDownCues ? "opacity-100" : "opacity-0"
-          }`}
+          className="absolute bottom-4 xl:bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none flex flex-col items-center gap-1.5"
           aria-hidden="true"
         >
-          <motion.div
-            className="flex flex-col items-center gap-1.5"
-            style={{ opacity: cueIntroOpacity }}
-          >
-            <div className="flex items-center gap-2.5">
+          <div className="relative h-5 min-w-[290px] flex items-center justify-center">
+            <motion.div
+              className="flex items-center gap-2.5"
+              style={{ opacity: introLabelOpacity }}
+            >
               <span className="w-3.5 h-5 rounded-full border-[1.5px] border-[#9A7D3A] flex items-start justify-center pt-1 shrink-0">
                 <motion.span
                   className="w-1 h-1.5 rounded-full bg-[#C8A951]"
-                  animate={{ y: [0, 6, 0], opacity: [1, 0.3, 1] }}
-                  transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+                  animate={{ y: [0, 6, 0], opacity: [1, 0.35, 1] }}
+                  transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
                 />
               </span>
-
               <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-[0.26em] text-[#111111]/85 whitespace-nowrap">
                 Keep Scrolling · Meet Mark &amp; Rachael
               </span>
+            </motion.div>
 
-              <ChevronsDown className="w-4 h-4 text-[#9A7D3A] animate-bounce shrink-0" />
-            </div>
-
-            <div className="w-44 h-[2px] bg-[#111111]/12 overflow-hidden">
-              <motion.div
-                className="h-full w-full origin-left bg-gradient-to-r from-[#9A7D3A] via-[#D4AF37] to-[#C8A951]"
-                style={{ scaleX: introProgressScale }}
-              />
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Frameless Bouncing Scroll Cue + Live Progress Line (Phase 2: 3-Card Split -> Next Section) */}
-        <div
-          className={`absolute bottom-4 xl:bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none transition-opacity duration-300 ${
-            showDownCues ? "opacity-100" : "opacity-0"
-          }`}
-          aria-hidden="true"
-        >
-          <motion.div
-            className="flex flex-col items-center gap-1.5"
-            style={{ opacity: cueOutroOpacity }}
-          >
-            <div className="flex items-center gap-2">
+            <motion.div
+              className="absolute inset-0 flex items-center justify-center gap-2.5"
+              style={{ opacity: mainLabelOpacity }}
+            >
+              <span className="w-3.5 h-5 rounded-full border-[1.5px] border-[#9A7D3A] flex items-start justify-center pt-1 shrink-0">
+                <motion.span
+                  className="w-1 h-1.5 rounded-full bg-[#C8A951]"
+                  animate={{ y: [0, 6, 0], opacity: [1, 0.35, 1] }}
+                  transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+                />
+              </span>
               <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-[0.26em] text-[#111111]/85 whitespace-nowrap">
                 Keep Scrolling
               </span>
-              <ChevronsDown className="w-4 h-4 text-[#9A7D3A] animate-bounce shrink-0" />
-            </div>
+            </motion.div>
+          </div>
 
-            <div className="w-32 h-[2px] bg-[#111111]/12 overflow-hidden">
-              <motion.div
-                className="h-full w-full origin-left bg-[#D4AF37]"
-                style={{ scaleX: outroProgressScale }}
-              />
-            </div>
-          </motion.div>
+          <div className="w-44 h-[2px] bg-[#111111]/12 overflow-hidden">
+            <motion.div
+              className="h-full w-full origin-left bg-gradient-to-r from-[#9A7D3A] via-[#D4AF37] to-[#C8A951]"
+              style={{ scaleX: fullProgressScale }}
+            />
+          </div>
         </div>
       </div>
     </section>
