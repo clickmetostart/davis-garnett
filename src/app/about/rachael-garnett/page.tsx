@@ -164,7 +164,7 @@ export default function RachaelGarnettAdvisorPage() {
           <div className="relative">
             <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl border border-[#111111]/10 bg-[#111111]">
               <Image
-                src="/new-images/new-2/rachael-garnett-residential-commerical-advisor-tampa-real-estate-6.jpg"
+                src="/new-images/updated-dec-2026/rachael-garnett-2026-homepage-2.jpg"
                 alt="Rachael Garnett, REALTOR® — Certified Commercial & Residential Agent (SL3378601)"
                 fill
                 priority

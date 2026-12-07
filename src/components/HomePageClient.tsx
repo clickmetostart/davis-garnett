@@ -45,30 +45,22 @@ function DesktopTeamTriptych() {
     offset: ["start start", "end end"],
   });
 
-  // Left Image (Mark) — holds steady from 0 to 0.38 so the opening state (center card + left/right text) pauses generously both scrolling down and scrolling back up
-  const leftLeft = useTransform(scrollYProgress, [0, 0.38, 0.50, 0.62, 0.74, 1], ["50%", "50%", "17%", "17%", "25%", "25%"]);
-  const leftWidth = useTransform(scrollYProgress, [0, 0.38, 0.50, 0.62, 0.74, 1], ["30vw", "30vw", "30vw", "30vw", "50vw", "50vw"]);
-  const leftHeight = useTransform(scrollYProgress, [0, 0.38, 0.50, 0.62, 0.74, 1], ["75vh", "75vh", "75vh", "75vh", "100vh", "100vh"]);
-  const leftZIndex = useTransform(scrollYProgress, [0, 0.61, 0.62, 1], [0, 0, 20, 20]);
-  const borderRadius = useTransform(scrollYProgress, [0.62, 0.74], ["1rem", "0rem"]);
+  // Continuous, unhurried scroll motion (~255vh container) — glides steadily without zip-and-stop or shrink-out
+  const initialTextOpacity = useTransform(scrollYProgress, [0, 0.08, 0.28, 1], [1, 1, 0, 0]);
 
-  // Right Image (Rachael)
-  const rightLeft = useTransform(scrollYProgress, [0, 0.38, 0.50, 0.62, 0.74, 1], ["50%", "50%", "83%", "83%", "75%", "75%"]);
-  const rightWidth = useTransform(scrollYProgress, [0, 0.38, 0.50, 0.62, 0.74, 1], ["30vw", "30vw", "30vw", "30vw", "50vw", "50vw"]);
-  const rightHeight = useTransform(scrollYProgress, [0, 0.38, 0.50, 0.62, 0.74, 1], ["75vh", "75vh", "75vh", "75vh", "100vh", "100vh"]);
-  const rightZIndex = useTransform(scrollYProgress, [0, 0.61, 0.62, 1], [0, 0, 20, 20]);
+  // Left Card (Mark) & Right Card (Rachael) glide steadily outward across most of the scroll range
+  const leftLeft = useTransform(scrollYProgress, [0, 0.04, 0.82, 1], ["50%", "50%", "17.5%", "17.5%"]);
+  const rightLeft = useTransform(scrollYProgress, [0, 0.04, 0.82, 1], ["50%", "50%", "82.5%", "82.5%"]);
+  const sideCardOpacity = useTransform(scrollYProgress, [0, 0.08, 0.40, 1], [0, 0, 1, 1]);
+  const sideCardScale = useTransform(scrollYProgress, [0, 0.04, 0.82, 1], [0.96, 0.96, 1, 1]);
+  const sideTextOpacity = useTransform(scrollYProgress, [0, 0.45, 0.74, 1], [0, 0, 1, 1]);
+  const sideTextY = useTransform(scrollYProgress, [0, 0.45, 0.74, 1], [20, 20, 0, 0]);
 
-  const centerScale = useTransform(scrollYProgress, [0, 0.62, 0.74], [1, 1, 0.8]);
-  const textOpacity = useTransform(scrollYProgress, [0.74, 0.82, 1], [0, 1, 1]);
-  const textY = useTransform(scrollYProgress, [0.74, 0.82, 1], [40, 0, 0]);
-  const initialTextOpacity = useTransform(scrollYProgress, [0, 0.36, 0.43], [1, 1, 0]);
-
-  // Frameless scroll-cue transforms (shown only while scrolling down, hidden cleanly when scrolling back up):
-  // Phase 1 fills 0 -> 0.38 (right as the side cards emerge) and fades cleanly to 0 by 0.43
+  // Scroll-cue visibility (shown while scrolling down, hidden cleanly when scrolling back up)
   const [showDownCues, setShowDownCues] = useState(true);
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
     const prev = scrollYProgress.getPrevious() ?? 0;
-    if (latest <= 0.01) {
+    if (latest <= 0.02) {
       setShowDownCues(true);
     } else if (latest > prev + 0.0005) {
       setShowDownCues(true);
@@ -77,123 +69,128 @@ function DesktopTeamTriptych() {
     }
   });
 
-  const cueIntroOpacity = useTransform(scrollYProgress, [0, 0.36, 0.43], [1, 1, 0]);
-  const introProgressScale = useTransform(scrollYProgress, [0, 0.38], [0.08, 1]);
-  // Phase 2 appears only after the full-screen advisor split settles (0.76 -> 0.83) and stays visible through 1.0 on the way down
-  const cueOutroOpacity = useTransform(scrollYProgress, [0.76, 0.83, 1], [0, 1, 1]);
-  const outroProgressScale = useTransform(scrollYProgress, [0.76, 1], [0.08, 1]);
+  const cueIntroOpacity = useTransform(scrollYProgress, [0, 0.14, 0.30, 1], [1, 1, 0, 0]);
+  const introProgressScale = useTransform(scrollYProgress, [0, 0.28], [0.08, 1]);
+  const cueOutroOpacity = useTransform(scrollYProgress, [0, 0.58, 0.74, 0.94, 1], [0, 0, 1, 1, 0]);
+  const outroProgressScale = useTransform(scrollYProgress, [0.66, 0.95], [0.08, 1]);
+
+  // Proportional 4:5 portrait cards that stay bold on large desktops while still fitting 1280x720 laptops side-by-side
+  const cardSizeStyle = {
+    width: "min(29vw, 60vh)",
+    height: "min(36.25vw, 75vh)",
+  };
 
   return (
-    <section ref={containerRef} className="relative w-full h-[1150vh] bg-[#f5f3ef]">
+    <section ref={containerRef} className="relative w-full h-[255vh] bg-[#f5f3ef]">
       <div className="sticky top-0 w-full h-screen overflow-hidden flex items-center justify-center z-0">
-        {/* Center Image */}
+        {/* Center Card (Mark & Rachael) */}
         <motion.div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 rounded-2xl overflow-hidden shadow-2xl group"
-          style={{ width: "30vw", height: "75vh", scale: centerScale }}
+          className="absolute top-[51%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-2xl overflow-hidden shadow-2xl group"
+          style={cardSizeStyle}
         >
-          <Image src="/new-images/new-2/mark-davis-and-rachael-garnett-residential-commerical-advisors-tampa-real-estate-8.jpg" alt="Davis & Garnett Team" fill sizes="32vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-105" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
-          <div className="absolute bottom-8 left-0 right-0 text-center px-6 flex flex-col items-center">
-            <h3 className="font-aiveritas text-3xl lg:text-4xl text-white drop-shadow-md mb-1.5">Mark &amp; Rachael</h3>
-            <p className="text-[#D4AF37] text-[11px] uppercase tracking-widest mb-5">REALTORS® · Certified Commercial &amp; Residential Agents</p>
+          <Image src="/new-images/new-2/mark-davis-and-rachael-garnett-residential-commerical-advisors-tampa-real-estate-8.jpg" alt="Davis & Garnett Team" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#050505]/95 via-[#050505]/35 to-transparent pointer-events-none" />
+          <div className="absolute bottom-5 xl:bottom-7 left-0 right-0 text-center px-4 xl:px-6 flex flex-col items-center">
+            <h3 className="font-aiveritas text-2xl xl:text-3xl 2xl:text-4xl text-white drop-shadow-md mb-1">Mark &amp; Rachael</h3>
+            <p className="text-[#D4AF37] text-[10px] xl:text-[11px] uppercase tracking-widest mb-3 xl:mb-4">REALTORS® · Certified Commercial &amp; Residential Agents</p>
             <Link
               href="/about"
-              className="flex items-center gap-3 px-7 py-3.5 bg-white text-[#111] text-xs font-bold uppercase tracking-widest hover:bg-[#D4AF37] hover:text-[#111] transition-colors shadow-lg"
+              className="flex items-center gap-2 px-5 py-2.5 xl:px-6 xl:py-3 bg-white text-[#111] text-[10px] xl:text-[11px] font-bold uppercase tracking-widest hover:bg-[#D4AF37] hover:text-[#111] transition-colors shadow-lg"
             >
-              Meet Our Team <ArrowRight className="w-4 h-4" />
+              Meet Our Team <ArrowRight className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
             </Link>
           </div>
         </motion.div>
 
         {/* Initial Text (Left) */}
         <motion.div
-          className="absolute top-1/2 -translate-y-1/2 z-0 text-center w-[30vw] px-6"
-          style={{ left: "17%", x: "-50%", opacity: initialTextOpacity }}
+          className="hidden xl:block absolute top-[51%] -translate-y-1/2 z-0 text-center w-[28vw] px-6 pointer-events-none"
+          style={{ left: "17.5%", x: "-50%", opacity: initialTextOpacity }}
         >
-          <h3 className="font-aiveritas text-4xl xl:text-5xl 2xl:text-6xl font-bold text-[#D4AF37] mb-5 leading-tight">
+          <h3 className="font-aiveritas text-3xl xl:text-4xl 2xl:text-5xl font-bold text-[#D4AF37] mb-4 leading-tight">
             One Team<br />on Your Side
           </h3>
-          <p className="text-[#111]/80 text-base xl:text-[17px] 2xl:text-[18px] font-light leading-relaxed max-w-sm mx-auto">
+          <p className="text-[#111]/80 text-sm xl:text-base 2xl:text-[17px] font-light leading-relaxed max-w-xs xl:max-w-sm mx-auto">
             Two full-time agents helping Tampa Bay clients buy and sell homes, land, and business sites.
           </p>
         </motion.div>
 
         {/* Initial Text (Right) */}
         <motion.div
-          className="absolute top-1/2 -translate-y-1/2 z-0 text-center w-[30vw] px-6"
-          style={{ left: "83%", x: "-50%", opacity: initialTextOpacity }}
+          className="hidden xl:block absolute top-[51%] -translate-y-1/2 z-0 text-center w-[28vw] px-6 pointer-events-none"
+          style={{ left: "82.5%", x: "-50%", opacity: initialTextOpacity }}
         >
-          <h3 className="font-aiveritas text-4xl xl:text-5xl 2xl:text-6xl font-bold text-[#D4AF37] mb-5 leading-tight">
+          <h3 className="font-aiveritas text-3xl xl:text-4xl 2xl:text-5xl font-bold text-[#D4AF37] mb-4 leading-tight">
             Easy to<br />Talk To
           </h3>
-          <p className="text-[#111]/80 text-base xl:text-[17px] 2xl:text-[18px] font-light leading-relaxed max-w-sm mx-auto">
+          <p className="text-[#111]/80 text-sm xl:text-base 2xl:text-[17px] font-light leading-relaxed max-w-xs xl:max-w-sm mx-auto">
             No pushy sales talk or confusing jargon. Just honest local advice, clear answers, and hard work from start to finish.
           </p>
         </motion.div>
 
-        {/* Left Image (Mark) */}
+        {/* Left Card (Mark) */}
         <motion.div
-          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden group shadow-2xl"
-          style={{ left: leftLeft, width: leftWidth, height: leftHeight, zIndex: leftZIndex, borderRadius }}
+          className="absolute top-[51%] -translate-x-1/2 -translate-y-1/2 z-10 rounded-2xl overflow-hidden group shadow-2xl"
+          style={{ ...cardSizeStyle, left: leftLeft, opacity: sideCardOpacity, scale: sideCardScale }}
         >
-          <Image src="/new-images/new-2/mark-davis-residential-commerical-advisor-tampa-real-estate-3.jpg" alt="Mark Davis" fill className="object-cover object-top transition-transform duration-700 group-hover:scale-105" />
+          <Image src="/new-images/new-2/mark-davis-residential-commerical-advisor-tampa-real-estate-3.jpg" alt="Mark Davis" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
           <motion.div
-            className="absolute inset-0 flex flex-col items-center justify-end pb-12 xl:pb-20 px-8 xl:px-14 bg-gradient-to-t from-[#050505] via-[#050505]/60 to-transparent"
-            style={{ opacity: textOpacity, y: textY }}
+            className="absolute inset-0 flex flex-col items-center justify-end pb-5 xl:pb-7 px-4 xl:px-7 bg-gradient-to-t from-[#050505]/95 via-[#050505]/40 to-transparent"
+            style={{ opacity: sideTextOpacity, y: sideTextY }}
           >
-            <span className="text-[#D4AF37] text-xs uppercase tracking-[0.24em] xl:tracking-[0.28em] font-bold mb-3 xl:mb-4 text-center">REALTOR® · Commercial &amp; Residential Agent • BK3209459</span>
-            <h2 className="font-aiveritas text-4xl xl:text-6xl text-white mb-4 xl:mb-5">Mark Davis</h2>
-            <p className="text-white/90 text-center max-w-lg text-sm xl:text-[17px] 2xl:text-[18px] font-light mb-6 xl:mb-9 leading-relaxed">
+            <span className="text-[#D4AF37] text-[10px] xl:text-[11px] uppercase tracking-[0.18em] xl:tracking-[0.22em] font-bold mb-1 xl:mb-1.5 text-center">REALTOR® · Commercial &amp; Residential • BK3209459</span>
+            <h2 className="font-aiveritas text-2xl xl:text-3xl 2xl:text-4xl text-white mb-1.5">Mark Davis</h2>
+            <p className="text-white/90 text-center max-w-sm text-[11px] xl:text-[13px] font-light mb-3 xl:mb-4 leading-snug xl:leading-relaxed line-clamp-3 xl:line-clamp-none">
               Mark works across residential homes, commercial properties, and Florida land. Clients count on his calm, practical approach to pricing, zoning, and getting deals across the finish line.
             </p>
             <Link
               href="/about/mark-davis"
-              className="flex items-center gap-3 px-8 py-4 bg-white text-[#111] text-xs font-bold uppercase tracking-widest hover:bg-[#D4AF37] hover:text-[#111] transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 xl:px-6 xl:py-3 bg-white text-[#111] text-[10px] xl:text-[11px] font-bold uppercase tracking-widest hover:bg-[#D4AF37] hover:text-[#111] transition-colors"
             >
-              Meet Mark Davis <ArrowRight className="w-4 h-4" />
+              Meet Mark Davis <ArrowRight className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
             </Link>
           </motion.div>
           <motion.div
-            className="absolute bottom-6 right-6 lg:bottom-8 lg:right-8 w-14 h-14 lg:w-16 lg:h-16 mix-blend-screen pointer-events-none select-none z-10"
-            style={{ opacity: textOpacity }}
+            className="absolute bottom-4 right-4 w-10 h-10 xl:w-12 xl:h-12 mix-blend-screen pointer-events-none select-none z-10"
+            style={{ opacity: sideTextOpacity }}
             aria-hidden="true"
           >
-            <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain opacity-25" />
+            <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill sizes="48px" className="object-contain opacity-25" />
           </motion.div>
         </motion.div>
 
-        {/* Right Image (Rachael) */}
+        {/* Right Card (Rachael) */}
         <motion.div
-          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden group shadow-2xl"
-          style={{ left: rightLeft, width: rightWidth, height: rightHeight, zIndex: rightZIndex, borderRadius }}
+          className="absolute top-[51%] -translate-x-1/2 -translate-y-1/2 z-10 rounded-2xl overflow-hidden group shadow-2xl"
+          style={{ ...cardSizeStyle, left: rightLeft, opacity: sideCardOpacity, scale: sideCardScale }}
         >
-          <Image src="/new-images/new-2/rachael-garnett-residential-commerical-advisor-tampa-real-estate-homepage-1.jpg" alt="Rachael Garnett" fill className="object-cover object-top transition-transform duration-700 group-hover:scale-105" />
+          <Image src="/new-images/updated-dec-2026/rachael-garnett-2026-bio-page.jpg" alt="Rachael Garnett" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
           <motion.div
-            className="absolute inset-0 flex flex-col items-center justify-end pb-12 xl:pb-20 px-8 xl:px-14 bg-gradient-to-t from-[#050505] via-[#050505]/60 to-transparent"
-            style={{ opacity: textOpacity, y: textY }}
+            className="absolute inset-0 flex flex-col items-center justify-end pb-5 xl:pb-7 px-4 xl:px-7 bg-gradient-to-t from-[#050505]/95 via-[#050505]/40 to-transparent"
+            style={{ opacity: sideTextOpacity, y: sideTextY }}
           >
-            <span className="text-[#D4AF37] text-xs uppercase tracking-[0.24em] xl:tracking-[0.28em] font-bold mb-3 xl:mb-4 text-center">REALTOR® · Commercial &amp; Residential Agent • SL3378601</span>
-            <h2 className="font-aiveritas text-4xl xl:text-6xl text-white mb-4 xl:mb-5">Rachael Garnett</h2>
-            <p className="text-white/90 text-center max-w-lg text-sm xl:text-[17px] 2xl:text-[18px] font-light mb-6 xl:mb-9 leading-relaxed">
+            <span className="text-[#D4AF37] text-[10px] xl:text-[11px] uppercase tracking-[0.18em] xl:tracking-[0.22em] font-bold mb-1 xl:mb-1.5 text-center">REALTOR® · Commercial &amp; Residential • SL3378601</span>
+            <h2 className="font-aiveritas text-2xl xl:text-3xl 2xl:text-4xl text-white mb-1.5">Rachael Garnett</h2>
+            <p className="text-white/90 text-center max-w-sm text-[11px] xl:text-[13px] font-light mb-3 xl:mb-4 leading-snug xl:leading-relaxed line-clamp-3 xl:line-clamp-none">
               Rachael helps clients buy and sell homes, business spaces, and coastal estates. She brings warm energy, smart marketing, and clear updates every step of the way.
             </p>
             <Link
               href="/about/rachael-garnett"
-              className="flex items-center gap-3 px-8 py-4 bg-white text-[#111] text-xs font-bold uppercase tracking-widest hover:bg-[#D4AF37] hover:text-[#111] transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 xl:px-6 xl:py-3 bg-white text-[#111] text-[10px] xl:text-[11px] font-bold uppercase tracking-widest hover:bg-[#D4AF37] hover:text-[#111] transition-colors"
             >
-              Meet Rachael Garnett <ArrowRight className="w-4 h-4" />
+              Meet Rachael Garnett <ArrowRight className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
             </Link>
           </motion.div>
           <motion.div
-            className="absolute bottom-6 right-6 lg:bottom-8 lg:right-8 w-14 h-14 lg:w-16 lg:h-16 mix-blend-screen pointer-events-none select-none z-10"
-            style={{ opacity: textOpacity }}
+            className="absolute bottom-4 right-4 w-10 h-10 xl:w-12 xl:h-12 mix-blend-screen pointer-events-none select-none z-10"
+            style={{ opacity: sideTextOpacity }}
             aria-hidden="true"
           >
-            <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain opacity-25" />
+            <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill sizes="48px" className="object-contain opacity-25" />
           </motion.div>
         </motion.div>
 
-        {/* Frameless Bouncing Scroll Cue + Live Progress Line (Phase 1: Opening Hold -> Card Split, downward scroll only) */}
+        {/* Frameless Bouncing Scroll Cue + Live Progress Line (Phase 1: Intro -> 3-Card Split) */}
         <div
           className={`absolute bottom-4 xl:bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none transition-opacity duration-300 ${
             showDownCues ? "opacity-100" : "opacity-0"
@@ -220,7 +217,6 @@ function DesktopTeamTriptych() {
               <ChevronsDown className="w-4 h-4 text-[#9A7D3A] animate-bounce shrink-0" />
             </div>
 
-            {/* Live scroll-linked progress line fills 0 -> 0.38 right as the cards split open */}
             <div className="w-44 h-[2px] bg-[#111111]/12 overflow-hidden">
               <motion.div
                 className="h-full w-full origin-left bg-gradient-to-r from-[#9A7D3A] via-[#D4AF37] to-[#C8A951]"
@@ -230,9 +226,9 @@ function DesktopTeamTriptych() {
           </motion.div>
         </div>
 
-        {/* Frameless Bouncing Scroll Cue + Live Progress Line (Phase 2: Full-Screen Advisors -> Next Section, downward scroll only) */}
+        {/* Frameless Bouncing Scroll Cue + Live Progress Line (Phase 2: 3-Card Split -> Next Section) */}
         <div
-          className={`absolute bottom-28 xl:bottom-32 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none transition-opacity duration-300 ${
+          className={`absolute bottom-4 xl:bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none transition-opacity duration-300 ${
             showDownCues ? "opacity-100" : "opacity-0"
           }`}
           aria-hidden="true"
@@ -241,14 +237,14 @@ function DesktopTeamTriptych() {
             className="flex flex-col items-center gap-1.5"
             style={{ opacity: cueOutroOpacity }}
           >
-            <div className="flex items-center gap-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-              <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-[0.26em] text-white/95 whitespace-nowrap">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-[0.26em] text-[#111111]/85 whitespace-nowrap">
                 Keep Scrolling
               </span>
-              <ChevronsDown className="w-4 h-4 text-[#D4AF37] animate-bounce shrink-0" />
+              <ChevronsDown className="w-4 h-4 text-[#9A7D3A] animate-bounce shrink-0" />
             </div>
 
-            <div className="w-32 h-[2px] bg-white/20 overflow-hidden">
+            <div className="w-32 h-[2px] bg-[#111111]/12 overflow-hidden">
               <motion.div
                 className="h-full w-full origin-left bg-[#D4AF37]"
                 style={{ scaleX: outroProgressScale }}
@@ -462,7 +458,7 @@ export default function HomePageV1Light() {
               <div className="bg-white rounded-2xl p-5 border border-[#111]/8 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden mb-5">
-                    <Image src="/new-images/new-2/rachael-garnett-residential-commerical-advisor-tampa-real-estate-homepage-1.jpg" alt="Rachael Garnett" fill className="object-cover object-top" />
+                    <Image src="/new-images/updated-dec-2026/rachael-garnett-2026-bio-page.jpg" alt="Rachael Garnett" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-top" />
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 via-black/25 to-transparent pointer-events-none" />
                     <div className="absolute bottom-4 right-4 w-12 h-12 opacity-20 mix-blend-screen pointer-events-none select-none" aria-hidden="true">
                       <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain" />

@@ -385,7 +385,7 @@ export default function AboutHubPage() {
                 <div className="grid sm:grid-cols-[0.9fr_1.1fr] bg-[#fbfbf9] border-b border-[#111111]/8">
                   <div className="relative aspect-[4/5] sm:aspect-auto sm:min-h-[340px] bg-[#111111]">
                     <Image
-                      src="/new-images/new-2/rachael-garnett-residential-commerical-advisor-tampa-real-estate-6.jpg"
+                      src="/new-images/updated-dec-2026/rachael-garnett-2026-homepage-2.jpg"
                       alt="Rachael Garnett, REALTOR® — Certified Commercial & Residential Agent"
                       fill
                       sizes="(max-width: 640px) 100vw, 280px"
