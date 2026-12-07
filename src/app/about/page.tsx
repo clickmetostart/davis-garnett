@@ -235,7 +235,7 @@ export default function AboutHubPage() {
             <div className="relative">
               <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl border border-[#111111]/10 bg-[#111111]">
                 <Image
-                  src="/new-images/new-2/mark-davis-and-rachael-garnett-residential-commerical-advisors-tampa-real-estate-3.jpg"
+                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-team-2.jpg"
                   alt="Mark Davis and Rachael Garnett — Principal Advisors at Davis & Garnett"
                   fill
                   priority
@@ -303,11 +303,11 @@ export default function AboutHubPage() {
                 <div className="grid sm:grid-cols-[0.9fr_1.1fr] bg-[#fbfbf9] border-b border-[#111111]/8">
                   <div className="relative aspect-[4/5] sm:aspect-auto sm:min-h-[340px] bg-[#111111]">
                     <Image
-                      src="/new-images/new-2/mark-davis-residential-commerical-advisor-tampa-real-estate-3.jpg"
+                      src="/new-images/updated-dec-2026/mark-davis-2026-relaxed-biopage.jpg"
                       alt="Mark Davis, REALTOR® — Certified Commercial & Residential Agent"
                       fill
                       sizes="(max-width: 640px) 100vw, 280px"
-                      className="object-cover object-top"
+                      className="object-cover object-[50%_35%]"
                     />
                   </div>
                   <div className="p-8 flex flex-col justify-center">
