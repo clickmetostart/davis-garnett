@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { UploadCloud, Copy, Trash2, Image as ImageIcon, FileText, Check, Folder, FolderPlus, ChevronRight, ArrowLeft, Download, FolderInput, X, Sparkles, Search, PenSquare, Cloud, ExternalLink, Share2 } from 'lucide-react';
+import { UploadCloud, Copy, Trash2, Image as ImageIcon, FileText, Check, Folder, FolderPlus, ChevronLeft, ChevronRight, ArrowLeft, Download, FolderInput, X, Sparkles, Search, PenSquare, Cloud, ExternalLink, Share2, Eye } from 'lucide-react';
 
 interface Asset {
   id: string;
@@ -24,6 +24,7 @@ export default function AssetsLibrary() {
   const [moveDestination, setMoveDestination] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'folders' | 'images' | 'docs'>('all');
+  const [lightboxAsset, setLightboxAsset] = useState<Asset | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Google Drive Cloud Folders State
@@ -249,6 +250,34 @@ export default function AssetsLibrary() {
   };
 
   const isImage = (type: string) => ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(type.toLowerCase());
+
+  const filteredBrandAssets = assets.filter((asset) => {
+    if (searchTerm.trim() && !asset.name.toLowerCase().includes(searchTerm.toLowerCase())) {
+      return false;
+    }
+    if (typeFilter === 'folders') return asset.isDirectory;
+    if (typeFilter === 'images') return !asset.isDirectory && isImage(asset.type);
+    if (typeFilter === 'docs') return !asset.isDirectory && !isImage(asset.type);
+    return true;
+  });
+
+  const lightboxImages = filteredBrandAssets.filter((a) => !a.isDirectory && isImage(a.type) && a.url);
+  const lightboxIdx = lightboxAsset ? lightboxImages.findIndex((a) => a.id === lightboxAsset.id) : -1;
+
+  useEffect(() => {
+    if (!lightboxAsset) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxAsset(null);
+      } else if (e.key === 'ArrowRight' && lightboxImages.length > 1 && lightboxIdx >= 0) {
+        setLightboxAsset(lightboxImages[(lightboxIdx + 1) % lightboxImages.length]);
+      } else if (e.key === 'ArrowLeft' && lightboxImages.length > 1 && lightboxIdx >= 0) {
+        setLightboxAsset(lightboxImages[(lightboxIdx - 1 + lightboxImages.length) % lightboxImages.length]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxAsset, lightboxIdx, lightboxImages]);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
@@ -691,18 +720,18 @@ export default function AssetsLibrary() {
             </div>
           )}
 
-          {assets
-            .filter((asset) => {
-              if (searchTerm.trim() && !asset.name.toLowerCase().includes(searchTerm.toLowerCase())) {
-                return false;
-              }
-              if (typeFilter === 'folders') return asset.isDirectory;
-              if (typeFilter === 'images') return !asset.isDirectory && isImage(asset.type);
-              if (typeFilter === 'docs') return !asset.isDirectory && !isImage(asset.type);
-              return true;
-            })
-            .map((asset) => (
-            <div key={asset.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-all group flex flex-col cursor-pointer" onClick={() => asset.isDirectory ? setCurrentPath([...currentPath, asset.name]) : null}>
+          {filteredBrandAssets.map((asset) => (
+            <div
+              key={asset.id}
+              className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-all group flex flex-col cursor-pointer"
+              onClick={() => {
+                if (asset.isDirectory) {
+                  setCurrentPath([...currentPath, asset.name]);
+                } else if (isImage(asset.type) && asset.url) {
+                  setLightboxAsset(asset);
+                }
+              }}
+            >
               <div className="h-40 bg-gray-50 flex items-center justify-center relative p-4 border-b border-gray-100">
                 {asset.isDirectory ? (
                   <Folder className="w-20 h-20 text-[#D4AF37]" />
@@ -715,6 +744,15 @@ export default function AssetsLibrary() {
                 {/* Overlay actions (Only for files) */}
                 {!asset.isDirectory && (
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-[2px]" onClick={e => e.stopPropagation()}>
+                    {isImage(asset.type) && asset.url && (
+                      <button
+                        onClick={() => setLightboxAsset(asset)}
+                        className="p-2 bg-[#D4AF37] rounded-full hover:scale-110 transition-transform text-[#111] shadow-lg"
+                        title="View Full Size"
+                      >
+                        <Eye className="w-5 h-5" />
+                      </button>
+                    )}
                     <button 
                       onClick={() => setMovingAsset(asset.name)}
                       className="p-2 bg-white rounded-full hover:scale-110 transition-transform text-black shadow-lg"
@@ -834,6 +872,103 @@ export default function AssetsLibrary() {
         </div>
       )}
       </>
+      )}
+
+      {/* Lightbox Image Viewer Modal */}
+      {lightboxAsset && lightboxAsset.url && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col justify-between p-4 sm:p-6"
+          onClick={() => setLightboxAsset(null)}
+        >
+          <div
+            className="flex items-center justify-between gap-4 text-white max-w-6xl w-full mx-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <p className="font-bold text-sm sm:text-base truncate">{lightboxAsset.name}</p>
+              <p className="text-xs text-white/60 uppercase tracking-wider">
+                {lightboxAsset.type} · {formatSize(lightboxAsset.size)}
+                {lightboxImages.length > 1 && lightboxIdx >= 0 ? ` · ${lightboxIdx + 1} of ${lightboxImages.length}` : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightboxAsset(null)}
+              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer shrink-0"
+              aria-label="Close lightbox"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div
+            className="relative flex-1 flex items-center justify-center my-3 min-h-0"
+            onClick={() => setLightboxAsset(null)}
+          >
+            {lightboxImages.length > 1 && lightboxIdx >= 0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxAsset(lightboxImages[(lightboxIdx - 1 + lightboxImages.length) % lightboxImages.length]);
+                }}
+                className="absolute left-1 sm:left-4 p-3 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/15 transition-colors cursor-pointer z-10"
+                aria-label="Previous image"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+            )}
+
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxAsset.url}
+              alt={lightboxAsset.name}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[74vh] object-contain rounded-xl shadow-2xl border border-white/10 bg-[#111]"
+            />
+
+            {lightboxImages.length > 1 && lightboxIdx >= 0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxAsset(lightboxImages[(lightboxIdx + 1) % lightboxImages.length]);
+                }}
+                className="absolute right-1 sm:right-4 p-3 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/15 transition-colors cursor-pointer z-10"
+                aria-label="Next image"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            )}
+          </div>
+
+          <div
+            className="flex flex-wrap items-center justify-center gap-2.5 max-w-3xl w-full mx-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => handleDownload(lightboxAsset.url, lightboxAsset.name)}
+              className="px-4 py-2.5 rounded-lg bg-[#D4AF37] hover:bg-white text-[#111] text-xs font-extrabold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Download className="w-4 h-4" /> Download
+            </button>
+            <button
+              type="button"
+              onClick={() => copyToClipboard(lightboxAsset.url, lightboxAsset.id)}
+              className="px-4 py-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              {copiedId === lightboxAsset.id ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+              {copiedId === lightboxAsset.id ? 'Copied URL' : 'Copy URL'}
+            </button>
+            <Link
+              href={`/clickme/marketing?tab=writer&image=${encodeURIComponent(lightboxAsset.url)}`}
+              className="px-4 py-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors"
+            >
+              <PenSquare className="w-4 h-4 text-[#D4AF37]" /> Use in Marketing
+            </Link>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -1213,10 +1213,10 @@ export default function HomePageV1Light() {
               </div>
               <div className="relative h-72 sm:h-auto sm:min-h-[280px] sm:w-[42%] shrink-0 overflow-hidden bg-[#111] border-b sm:border-b-0 sm:border-l border-[#111]/10">
                 <Image
-                  src="/images/team/home-guided-tours-card.jpg"
+                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-team-4.jpg"
                   alt="Mark Davis and Rachael Garnett hosting a guided Tampa Bay neighborhood and commercial tour"
                   fill
-                  className="object-cover object-[center_22%] transition-transform duration-700 group-hover:scale-105"
+                  className="object-cover object-[center_14%] transition-transform duration-700 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                 <span className="absolute bottom-3 left-3 right-3 text-center px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm border border-white/20 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
