@@ -119,7 +119,7 @@ function DesktopTeamTriptych() {
           className="absolute top-[51%] -translate-x-1/2 -translate-y-1/2 z-10 rounded-2xl overflow-hidden group shadow-2xl"
           style={{ ...cardSizeStyle, left: leftLeft, opacity: sideCardOpacity, scale: sideCardScale }}
         >
-          <Image src="/new-images/new-2/mark-davis-residential-commerical-advisor-tampa-real-estate-3.jpg" alt="Mark Davis" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
+          <Image src="/new-images/updated-dec-2026/mark-davis-2026-relaxed-2.jpg" alt="Mark Davis" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
           <motion.div
             className="absolute inset-0 flex flex-col items-center justify-end pb-5 xl:pb-7 px-4 xl:px-7 bg-gradient-to-t from-[#050505]/95 via-[#050505]/40 to-transparent"
             style={{ opacity: sideTextOpacity, y: sideTextY }}
@@ -403,7 +403,7 @@ export default function HomePageV1Light() {
               <div className="bg-white rounded-2xl p-5 border border-[#111]/8 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden mb-5">
-                    <Image src="/new-images/new-2/mark-davis-residential-commerical-advisor-tampa-real-estate-3.jpg" alt="Mark Davis" fill className="object-cover object-top" />
+                    <Image src="/new-images/updated-dec-2026/mark-davis-2026-relaxed-2.jpg" alt="Mark Davis" fill className="object-cover object-top" />
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 via-black/25 to-transparent pointer-events-none" />
                     <div className="absolute bottom-4 right-4 w-12 h-12 opacity-20 mix-blend-screen pointer-events-none select-none" aria-hidden="true">
                       <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain" />
