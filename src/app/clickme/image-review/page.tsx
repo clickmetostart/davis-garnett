@@ -71,7 +71,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: Mark Davis Team Portrait",
     category: "Team Triptych",
     description: "Mark Davis portrait card on the Homepage.",
-    image: "/new-images/new-2/mark-davis-residential-commerical-advisor-tampa-real-estate-3.jpg",
+    image: "/new-images/updated-dec-2026/mark-davis-homepage-7.jpg",
     liveHref: "/",
   },
   {
