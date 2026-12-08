@@ -1439,45 +1439,59 @@ export default function HomePageV1Light() {
       </section>
 
       {/* ── ADVISORY CTA ── */}
-      <section className="relative py-16 sm:py-24 lg:py-32 px-5 sm:px-8 overflow-hidden border-t border-[#D4AF37]/20">
-        <div className="absolute inset-0 z-0">
-          <Image src="/new-images/new-2/mark-davis-and-rachael-garnett-residential-commerical-advisors-tampa-real-estate-5.jpg" alt="Davis & Garnett Advisory" fill className="object-cover object-[71%_35%] lg:object-center" />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/55 to-black/75" />
+      <section className="relative bg-[#080808] md:py-16 lg:py-20 xl:py-24 md:px-12 overflow-hidden border-t border-[#D4AF37]/20 md:min-h-[440px] lg:min-h-[500px] xl:min-h-[540px] md:flex md:items-center">
+        <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] md:aspect-auto md:absolute md:inset-0 z-0">
+          <Image
+            src="/new-images/updated-dec-2026/davis-garnett-sells-homepage-bottom-section-2.jpg"
+            alt="Mark Davis and Rachael Garnett — Davis & Garnett Advisory"
+            fill
+            sizes="100vw"
+            className="object-cover object-[78%_18%] md:object-[76%_20%] lg:object-[center_18%]"
+          />
+          {/* Mobile: seamless fade from zoomed-out twilight estate photo into the dark text zone below */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-[#080808]/20 via-[36%] to-black/15 md:hidden" />
+          {/* Tablet / Laptop / Desktop directional scrim: dark behind left copy, bright & clear over Mark & Rachael on the right */}
+          <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-black/90 via-black/62 via-[45%] to-black/10" />
+          <div className="hidden md:block absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/25" />
         </div>
-        <div className="relative z-10 max-w-4xl mx-auto text-center">
-          <span className="text-[#D4AF37] text-xs uppercase tracking-[0.22em] sm:tracking-[0.3em] font-bold block mb-4 sm:mb-6">Commercial &amp; Residential Real Estate Team</span>
-          <h2 className="font-aiveritas text-4xl md:text-5xl lg:text-6xl text-white mb-5 sm:mb-8 leading-tight">
-            Built on Proven Experience.<br />
-            <span className="text-[#D4AF37]">Driven by Real Results.</span>
-          </h2>
-          <p className="text-white/90 text-base md:text-[17px] lg:text-[18px] font-light mb-8 sm:mb-12 max-w-2xl mx-auto leading-relaxed">
-            Buying a home, selling land, or pricing a building? Mark Davis and Rachael Garnett work side by side to guide every step.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-6">
-            <button
-              onClick={() =>
-                openConsultation(
-                  "Commercial / Mixed-Use Acquisition",
-                  "Mark Davis & Rachael Garnett",
-                  "Schedule a Commercial & Land Consultation"
-                )
-              }
-              className="px-8 py-4 bg-[#D4AF37] hover:bg-white text-black font-bold uppercase tracking-widest text-xs transition-colors rounded-lg w-full sm:w-auto sm:min-w-[250px]"
-            >
-              Commercial Real Estate
-            </button>
-            <button
-              onClick={() =>
-                openConsultation(
-                  "Luxury Residential Purchase",
-                  "Mark Davis & Rachael Garnett",
-                  "Schedule a Residential & Condo Consultation"
-                )
-              }
-              className="px-8 py-4 bg-transparent border border-white/40 hover:border-[#D4AF37] hover:bg-[#D4AF37] text-white hover:text-black font-bold uppercase tracking-widest text-xs transition-colors rounded-lg w-full sm:w-auto sm:min-w-[250px]"
-            >
-              Residential Real Estate
-            </button>
+        <div className="relative z-10 w-full max-w-screen-xl mx-auto -mt-10 pb-10 px-5 sm:-mt-12 sm:pb-12 sm:px-8 md:mt-0 md:pb-0 md:px-0">
+          <div className="max-w-xl mx-auto md:mx-0 md:max-w-[360px] lg:max-w-[460px] xl:max-w-[600px] 2xl:max-w-[660px] text-center md:text-left">
+            <span className="text-[#D4AF37] text-xs uppercase tracking-[0.22em] sm:tracking-[0.3em] font-bold block mb-3 sm:mb-4">
+              Commercial &amp; Residential Real Estate Team
+            </span>
+            <h2 className="font-aiveritas text-[24px] sm:text-3xl md:text-[26px] lg:text-[33px] xl:text-[42px] 2xl:text-[46px] text-white mb-4 sm:mb-5 leading-[1.15] drop-shadow-md">
+              <span className="block whitespace-nowrap">Built on Proven Experience.</span>
+              <span className="block whitespace-nowrap text-[#D4AF37]">Driven by Real Results.</span>
+            </h2>
+            <p className="text-white/90 text-sm sm:text-base md:text-[15px] lg:text-[16px] xl:text-[17px] font-light mb-6 sm:mb-8 max-w-lg md:mx-0 mx-auto leading-relaxed drop-shadow-sm">
+              Buying a home, selling land, or pricing a building? Mark Davis and Rachael Garnett work side by side to guide every step.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center md:items-start justify-center md:justify-start gap-3 sm:gap-4">
+              <button
+                onClick={() =>
+                  openConsultation(
+                    "Commercial / Mixed-Use Acquisition",
+                    "Mark Davis & Rachael Garnett",
+                    "Schedule a Commercial & Land Consultation"
+                  )
+                }
+                className="px-7 lg:px-8 py-3.5 bg-[#D4AF37] hover:bg-white text-black font-bold uppercase tracking-widest text-xs transition-colors rounded-lg w-full sm:w-auto sm:min-w-[220px] lg:min-w-[240px] shadow-lg"
+              >
+                Commercial Real Estate
+              </button>
+              <button
+                onClick={() =>
+                  openConsultation(
+                    "Luxury Residential Purchase",
+                    "Mark Davis & Rachael Garnett",
+                    "Schedule a Residential & Condo Consultation"
+                  )
+                }
+                className="px-7 lg:px-8 py-3.5 bg-black/35 md:bg-black/30 backdrop-blur-sm border border-white/45 hover:border-[#D4AF37] hover:bg-[#D4AF37] text-white hover:text-black font-bold uppercase tracking-widest text-xs transition-colors rounded-lg w-full sm:w-auto sm:min-w-[220px] lg:min-w-[240px]"
+              >
+                Residential Real Estate
+              </button>
+            </div>
           </div>
         </div>
       </section>

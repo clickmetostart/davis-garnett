@@ -143,7 +143,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: Advisory CTA Background Banner",
     category: "CTA Banner",
     description: "Full-width advisory background photo near the bottom of the Homepage.",
-    image: "/new-images/new-2/mark-davis-and-rachael-garnett-residential-commerical-advisors-tampa-real-estate-5.jpg",
+    image: "/new-images/updated-dec-2026/davis-garnett-sells-homepage-bottom-section-2.jpg",
     liveHref: "/",
   },
   {
