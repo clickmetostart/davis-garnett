@@ -280,7 +280,7 @@ export default function HomePageV1Light() {
           }`}
         >
           {[
-            { id: 1, src: "/hero-videos-homepage/davis-garnett-sells-homepage-spot-01-video-1.mp4" },
+            { id: 1, src: "/hero-videos-homepage/davis-garnett-homepage-video-test-2.mp4" },
             { id: 2, src: "/new-images/new-2/davis-garnett-residential-commercial-real-estate-advisors-tampa-fl-sp2.mp4?v=2" },
             { id: 3, src: "/hero-videos-homepage/davis-garnett-realtors-tampa-bay-commercial-home-hero-placement-3.mp4?v=2" },
             { id: 4, src: "/new-images/new-2/davis-garnett-residential-commercial-real-estate-advisors-tampa-fl-sp4.mp4?v=2" },
@@ -303,6 +303,7 @@ export default function HomePageV1Light() {
             >
               <div className="absolute inset-0 bg-black/40 group-hover:bg-black/10 transition-colors duration-700 z-10 pointer-events-none" />
               <BackgroundVideo
+                key={v.src}
                 src={v.src}
                 className="absolute inset-0 w-full h-full scale-105 group-hover:scale-110 transition-transform duration-1000"
               />
