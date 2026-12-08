@@ -74,7 +74,7 @@ function DesktopTeamTriptych() {
           className="absolute top-[51%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-2xl overflow-hidden shadow-2xl group"
           style={cardSizeStyle}
         >
-          <Image src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-team-3.jpg" alt="Davis & Garnett Team" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
+          <Image src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-team.jpg" alt="Davis & Garnett Team" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505]/95 via-[#050505]/35 to-transparent pointer-events-none" />
           <div className="absolute bottom-5 xl:bottom-7 left-0 right-0 text-center px-4 xl:px-6 flex flex-col items-center">
             <h3 className="font-aiveritas text-2xl xl:text-3xl 2xl:text-4xl text-white drop-shadow-md mb-1">Mark &amp; Rachael</h3>
@@ -355,7 +355,7 @@ export default function HomePageV1Light() {
             {/* Team Centerpiece Card (Mirrors Desktop Opening Frame) */}
             <div className="relative w-full aspect-[4/5] max-w-md mx-auto rounded-2xl overflow-hidden shadow-2xl mb-8">
               <Image
-                src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-team-3.jpg"
+                src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-team.jpg"
                 alt="Davis & Garnett Team"
                 fill
                 sizes="(max-width: 768px) 100vw, 448px"
@@ -1170,10 +1170,10 @@ export default function HomePageV1Light() {
               </div>
               <div className="relative h-72 sm:h-auto sm:min-h-[280px] sm:w-[42%] shrink-0 overflow-hidden bg-[#1a1a1a] border-b sm:border-b-0 sm:border-l border-[#D4AF37]/25">
                 <Image
-                  src="/images/team/home-playbooks-card.jpg"
+                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-channelside-team.jpg"
                   alt="Mark Davis and Rachael Garnett reviewing Tampa Bay buyer, seller, and commercial playbooks"
                   fill
-                  className="object-cover object-[center_22%] transition-transform duration-700 group-hover:scale-105"
+                  className="object-cover object-[center_14%] transition-transform duration-700 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
                 <span className="absolute bottom-3 left-3 right-3 text-center px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm border border-[#D4AF37]/30 text-[10px] font-bold uppercase tracking-[0.16em] text-[#D4AF37]">
@@ -1213,7 +1213,7 @@ export default function HomePageV1Light() {
               </div>
               <div className="relative h-72 sm:h-auto sm:min-h-[280px] sm:w-[42%] shrink-0 overflow-hidden bg-[#111] border-b sm:border-b-0 sm:border-l border-[#111]/10">
                 <Image
-                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-team-4.jpg"
+                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-palms.jpg"
                   alt="Mark Davis and Rachael Garnett hosting a guided Tampa Bay neighborhood and commercial tour"
                   fill
                   className="object-cover object-[center_14%] transition-transform duration-700 group-hover:scale-105"

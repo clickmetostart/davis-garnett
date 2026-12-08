@@ -116,7 +116,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: 01 Playbooks Card (Buyer, Seller & Commercial)",
     category: "Knowledge & Tours",
     description: "Mark & Rachael reviewing buyer, seller & commercial playbooks on Homepage card 01.",
-    image: "/images/team/home-playbooks-card.jpg",
+    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-channelside-team.jpg",
     liveHref: "/",
   },
   {
@@ -125,7 +125,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: 02 Guided Tours Card (#GuidedByDG)",
     category: "Knowledge & Tours",
     description: "Mark & Rachael hosting a guided Tampa Bay neighborhood and commercial tour on Homepage card 02.",
-    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-team-4.jpg",
+    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-palms.jpg",
     liveHref: "/",
   },
   {
