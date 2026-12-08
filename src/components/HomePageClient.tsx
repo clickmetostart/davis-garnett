@@ -279,7 +279,7 @@ export default function HomePageV1Light() {
           }`}
         >
           {[
-            { id: 1, src: "/hero-videos-homepage/davis-garnett-home-realtor-video-hero-placement-1.mp4?v=2" },
+            { id: 1, src: "/hero-videos-homepage/updated-davis-garnett-sells-homepage-video-spot-1.mp4" },
             { id: 2, src: "/new-images/new-2/davis-garnett-residential-commercial-real-estate-advisors-tampa-fl-sp2.mp4?v=2" },
             { id: 3, src: "/hero-videos-homepage/davis-garnett-realtors-tampa-bay-commercial-home-hero-placement-3.mp4?v=2" },
             { id: 4, src: "/new-images/new-2/davis-garnett-residential-commercial-real-estate-advisors-tampa-fl-sp4.mp4?v=2" },
