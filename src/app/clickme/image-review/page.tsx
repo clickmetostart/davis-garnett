@@ -200,7 +200,7 @@ const ABOUT_PAGE_IMAGES = [
     title: "About Team: Mark & Rachael Hero Photo",
     category: "/about",
     description: "Main team photograph on the About Davis & Garnett page.",
-    image: "/new-images/new-2/mark-davis-and-rachael-garnett-residential-commerical-advisors-tampa-real-estate-3.jpg",
+    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-lanai-team.jpg",
     liveHref: "/about",
   },
   {

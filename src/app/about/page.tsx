@@ -235,12 +235,12 @@ export default function AboutHubPage() {
             <div className="relative">
               <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl border border-[#111111]/10 bg-[#111111]">
                 <Image
-                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-team-2.jpg"
+                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-lanai-team.jpg"
                   alt="Mark Davis and Rachael Garnett — Principal Advisors at Davis & Garnett"
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 42vw"
-                  className="object-cover object-top"
+                  className="object-cover object-[center_18%]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/85 via-transparent to-transparent" />
                 <div className="absolute bottom-8 left-8 right-8 text-white">
