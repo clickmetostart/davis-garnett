@@ -51,7 +51,6 @@ function DesktopTeamTriptych() {
   const leftLeft = useTransform(scrollYProgress, [0, 0.04, 0.82, 1], ["50%", "50%", "17.5%", "17.5%"]);
   const rightLeft = useTransform(scrollYProgress, [0, 0.04, 0.82, 1], ["50%", "50%", "82.5%", "82.5%"]);
   const sideCardOpacity = useTransform(scrollYProgress, [0, 0.08, 0.40, 1], [0, 0, 1, 1]);
-  const sideCardScale = useTransform(scrollYProgress, [0, 0.04, 0.82, 1], [0.96, 0.96, 1, 1]);
   const sideTextOpacity = useTransform(scrollYProgress, [0, 0.45, 0.74, 1], [0, 0, 1, 1]);
   const sideTextY = useTransform(scrollYProgress, [0, 0.45, 0.74, 1], [20, 20, 0, 0]);
 
@@ -74,7 +73,7 @@ function DesktopTeamTriptych() {
           className="absolute top-[51%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-2xl overflow-hidden shadow-2xl group"
           style={cardSizeStyle}
         >
-          <Image src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-team.jpg" alt="Davis & Garnett Team" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
+          <Image src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-team.jpg" alt="Davis & Garnett Team" fill priority unoptimized sizes="(max-width: 1199px) 100vw, 40vw" className="object-cover object-top" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505]/95 via-[#050505]/35 to-transparent pointer-events-none" />
           <div className="absolute bottom-5 xl:bottom-7 left-0 right-0 text-center px-4 xl:px-6 flex flex-col items-center">
             <h3 className="font-aiveritas text-2xl xl:text-3xl 2xl:text-4xl text-white drop-shadow-md mb-1">Mark &amp; Rachael</h3>
@@ -117,9 +116,9 @@ function DesktopTeamTriptych() {
         {/* Left Card (Mark) */}
         <motion.div
           className="absolute top-[51%] -translate-x-1/2 -translate-y-1/2 z-10 rounded-2xl overflow-hidden group shadow-2xl"
-          style={{ ...cardSizeStyle, left: leftLeft, opacity: sideCardOpacity, scale: sideCardScale }}
+          style={{ ...cardSizeStyle, left: leftLeft, opacity: sideCardOpacity }}
         >
-          <Image src="/new-images/updated-dec-2026/mark-davis-homepage-7.jpg" alt="Mark Davis" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
+          <Image src="/new-images/updated-dec-2026/mark-davis-homepage-7.jpg" alt="Mark Davis" fill priority unoptimized sizes="(max-width: 1199px) 100vw, 40vw" className="object-cover object-top" />
           <motion.div
             className="absolute inset-0 flex flex-col items-center justify-end pb-5 xl:pb-7 px-4 xl:px-7 bg-gradient-to-t from-[#050505]/95 via-[#050505]/40 to-transparent"
             style={{ opacity: sideTextOpacity, y: sideTextY }}
@@ -148,9 +147,9 @@ function DesktopTeamTriptych() {
         {/* Right Card (Rachael) */}
         <motion.div
           className="absolute top-[51%] -translate-x-1/2 -translate-y-1/2 z-10 rounded-2xl overflow-hidden group shadow-2xl"
-          style={{ ...cardSizeStyle, left: rightLeft, opacity: sideCardOpacity, scale: sideCardScale }}
+          style={{ ...cardSizeStyle, left: rightLeft, opacity: sideCardOpacity }}
         >
-          <Image src="/new-images/updated-dec-2026/rachael-garnett-2026-bio-page.jpg" alt="Rachael Garnett" fill sizes="(max-width: 1199px) 100vw, 30vw" className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
+          <Image src="/new-images/updated-dec-2026/rachael-garnett-homepage-bayshore.jpg" alt="Rachael Garnett" fill priority unoptimized sizes="(max-width: 1199px) 100vw, 40vw" className="object-cover object-top" />
           <motion.div
             className="absolute inset-0 flex flex-col items-center justify-end pb-5 xl:pb-7 px-4 xl:px-7 bg-gradient-to-t from-[#050505]/95 via-[#050505]/40 to-transparent"
             style={{ opacity: sideTextOpacity, y: sideTextY }}
@@ -360,6 +359,7 @@ export default function HomePageV1Light() {
                 src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-team.jpg"
                 alt="Davis & Garnett Team"
                 fill
+                unoptimized
                 sizes="(max-width: 768px) 100vw, 448px"
                 className="object-cover object-top"
               />
@@ -405,7 +405,7 @@ export default function HomePageV1Light() {
               <div className="bg-white rounded-2xl p-5 border border-[#111]/8 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden mb-5">
-                    <Image src="/new-images/updated-dec-2026/mark-davis-homepage-7.jpg" alt="Mark Davis" fill className="object-cover object-top" />
+                    <Image src="/new-images/updated-dec-2026/mark-davis-homepage-7.jpg" alt="Mark Davis" fill unoptimized className="object-cover object-top" />
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 via-black/25 to-transparent pointer-events-none" />
                     <div className="absolute bottom-4 right-4 w-12 h-12 opacity-20 mix-blend-screen pointer-events-none select-none" aria-hidden="true">
                       <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain" />
@@ -430,7 +430,7 @@ export default function HomePageV1Light() {
               <div className="bg-white rounded-2xl p-5 border border-[#111]/8 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden mb-5">
-                    <Image src="/new-images/updated-dec-2026/rachael-garnett-2026-bio-page.jpg" alt="Rachael Garnett" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-top" />
+                    <Image src="/new-images/updated-dec-2026/rachael-garnett-homepage-bayshore.jpg" alt="Rachael Garnett" fill unoptimized sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-top" />
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/70 via-black/25 to-transparent pointer-events-none" />
                     <div className="absolute bottom-4 right-4 w-12 h-12 opacity-20 mix-blend-screen pointer-events-none select-none" aria-hidden="true">
                       <Image src="/new-images/new-2/dg-favicon-fat-dark-background.png" alt="Davis & Garnett Real Estate monogram" fill className="object-contain" />
