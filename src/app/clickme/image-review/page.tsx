@@ -80,7 +80,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: Rachael Garnett Team Portrait",
     category: "Team Triptych",
     description: "Rachael Garnett portrait card on the Homepage.",
-    image: "/new-images/updated-dec-2026/rachael-garnett-homepage-bayshore.jpg",
+    image: "/new-images/updated-dec-2026/rachael-garnett-homepage-bayshore.jpg?v=2",
     liveHref: "/",
   },
   {
