@@ -52,7 +52,9 @@ export default function BackgroundVideo({ src, className = "" }: BackgroundVideo
   return (
     <div 
       ref={containerRef}
-      className={`relative w-full h-full ${className}`}
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+      className={`relative w-full h-full select-none ${className}`}
       dangerouslySetInnerHTML={{
         __html: `
           <video
@@ -62,11 +64,13 @@ export default function BackgroundVideo({ src, className = "" }: BackgroundVideo
             playsinline
             aria-hidden="true"
             tabindex="-1"
+            draggable="false"
             disablepictureinpicture
             disableremoteplayback
             controlslist="nodownload nofullscreen noremoteplayback"
+            oncontextmenu="return false;"
             preload="auto"
-            style="width: 100%; height: 100%; object-fit: cover; pointer-events: none;"
+            style="width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; -webkit-user-select: none;"
           >
             <source src="${src}" type="video/mp4" />
           </video>

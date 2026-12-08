@@ -274,12 +274,13 @@ export default function HomePageV1Light() {
       {/* ── HERO (video grid — dark overlay stays, white text over it) ── */}
       <section className="relative w-full min-h-screen flex items-center justify-center pt-20 pb-24 bg-[#050505] overflow-hidden">
         <div
-          className={`absolute inset-0 z-0 w-full h-full ${
+          onContextMenu={(e) => e.preventDefault()}
+          className={`absolute inset-0 z-0 w-full h-full select-none ${
             isMobile ? "grid grid-cols-2 grid-rows-2" : "flex"
           }`}
         >
           {[
-            { id: 1, src: "/hero-videos-homepage/updated-davis-garnett-sells-homepage-video-spot-2.mp4" },
+            { id: 1, src: "/hero-videos-homepage/davis-garnett-sells-homepage-spot-01-video-1.mp4" },
             { id: 2, src: "/new-images/new-2/davis-garnett-residential-commercial-real-estate-advisors-tampa-fl-sp2.mp4?v=2" },
             { id: 3, src: "/hero-videos-homepage/davis-garnett-realtors-tampa-bay-commercial-home-hero-placement-3.mp4?v=2" },
             { id: 4, src: "/new-images/new-2/davis-garnett-residential-commercial-real-estate-advisors-tampa-fl-sp4.mp4?v=2" },
@@ -1332,7 +1333,10 @@ export default function HomePageV1Light() {
       <section className="py-20 sm:py-24 px-5 sm:px-8 bg-white border-t border-[#111]/5">
         <div className="max-w-screen-xl mx-auto flex flex-col-reverse lg:flex-row items-center gap-10 lg:gap-12">
           <div className="w-full max-w-2xl lg:w-1/3 lg:max-w-[380px] flex flex-col sm:flex-row lg:flex-col items-center justify-center gap-6 sm:gap-8 lg:gap-12 shrink-0 pt-4 lg:pt-0">
-            <div className="w-56 sm:w-52 lg:w-full aspect-square relative rounded-full overflow-hidden border-4 border-[#D4AF37]/30 shadow-[0_0_40px_rgba(212,175,55,0.15)] shrink-0">
+            <div
+              onContextMenu={(e) => e.preventDefault()}
+              className="w-56 sm:w-52 lg:w-full aspect-square relative rounded-full overflow-hidden border-4 border-[#D4AF37]/30 shadow-[0_0_40px_rgba(212,175,55,0.15)] shrink-0 select-none"
+            >
               <video
                 src="/new-images/davis-garnett-team-video-1.mp4?v=2"
                 autoPlay
@@ -1342,9 +1346,12 @@ export default function HomePageV1Light() {
                 preload="metadata"
                 aria-hidden="true"
                 tabIndex={-1}
+                draggable={false}
                 disablePictureInPicture
                 disableRemotePlayback
-                className="absolute inset-0 w-full h-full object-cover scale-105 pointer-events-none"
+                controlsList="nodownload nofullscreen noremoteplayback"
+                onContextMenu={(e) => e.preventDefault()}
+                className="absolute inset-0 w-full h-full object-cover scale-105 pointer-events-none select-none"
               />
             </div>
 
