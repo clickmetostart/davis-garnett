@@ -228,12 +228,14 @@ export default function PillarHubTemplate({ hub }: { hub: PillarHubConfig }) {
 
           {/* Right Framed Team / Advisory Focus Card */}
           <div className="rounded-2xl overflow-hidden bg-[#111111] text-white border border-[#D4AF37]/30 shadow-xl">
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0a0a0a]">
+            <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#0a0a0a]">
               <Image
                 src={hub.teamImage || "/new-images/new-2/mark-davis-and-rachael-garnett-residential-commerical-advisors-tampa-real-estate-9.jpg"}
                 alt="Davis & Garnett Real Estate Advisors Tampa Bay"
                 fill
-                className="object-cover object-top"
+                unoptimized
+                sizes="(max-width: 1024px) 100vw, 42vw"
+                className="object-cover object-[center_20%]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-transparent to-black/20" />
             </div>

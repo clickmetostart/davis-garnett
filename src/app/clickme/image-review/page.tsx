@@ -204,6 +204,15 @@ const ABOUT_PAGE_IMAGES = [
     liveHref: "/about",
   },
   {
+    id: "about:every-listing-approach",
+    slug: "about-every-listing-approach",
+    title: "Every Listing Approach: Client Advisory Photo",
+    category: "/about/our-every-listing-approach",
+    description: "Client advisory photograph on the Every Listing Approach page.",
+    image: "/new-images/updated-dec-2026/davis-garnett-every-listing-approach.jpg",
+    liveHref: "/about/our-every-listing-approach",
+  },
+  {
     id: "about:rachael-garnett-bio",
     slug: "about-rachael-garnett-bio",
     title: "About Rachael: Bio Portrait",
