@@ -143,7 +143,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: Advisory CTA Background Banner",
     category: "CTA Banner",
     description: "Full-width advisory background photo near the bottom of the Homepage.",
-    image: "/new-images/updated-dec-2026/davis-garnett-sells-homepage-bottom-section-3.jpeg",
+    image: "/new-images/updated-dec-2026/davis-garnett-sells-homepage-full-image-bottom.jpg",
     liveHref: "/",
   },
   {

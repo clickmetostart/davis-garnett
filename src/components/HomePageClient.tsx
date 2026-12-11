@@ -1437,17 +1437,17 @@ export default function HomePageV1Light() {
       <section className="relative bg-[#080808] md:py-16 lg:py-20 xl:py-24 md:px-12 overflow-hidden border-t border-[#D4AF37]/20 md:min-h-[440px] lg:min-h-[500px] xl:min-h-[540px] md:flex md:items-center">
         <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] md:aspect-auto md:absolute md:inset-0 z-0">
           <Image
-            src="/new-images/updated-dec-2026/davis-garnett-sells-homepage-bottom-section-3.jpeg"
+            src="/new-images/updated-dec-2026/davis-garnett-sells-homepage-full-image-bottom.jpg"
             alt="Mark Davis and Rachael Garnett — Davis & Garnett Advisory"
             fill
             unoptimized
             sizes="100vw"
             className="object-cover object-[78%_18%] md:object-[76%_20%] lg:object-[center_18%]"
           />
-          {/* Mobile: seamless fade from zoomed-out twilight estate photo into the dark text zone below */}
+          {/* Mobile: seamless fade from zoomed-out coastal sunset estate photo into the dark text zone below */}
           <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-[#080808]/20 via-[36%] to-black/15 md:hidden" />
           {/* Tablet / Laptop / Desktop directional scrim: dark behind left copy, bright & clear over Mark & Rachael on the right */}
-          <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-black/90 via-black/62 via-[45%] to-black/10" />
+          <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-black/92 via-black/70 via-[46%] to-black/10" />
           <div className="hidden md:block absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/25" />
         </div>
         <div className="relative z-10 w-full max-w-screen-xl mx-auto -mt-10 pb-10 px-5 sm:-mt-12 sm:pb-12 sm:px-8 md:mt-0 md:pb-0 md:px-0">
