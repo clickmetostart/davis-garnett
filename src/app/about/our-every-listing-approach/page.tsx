@@ -228,11 +228,12 @@ export default function EveryListingApproachPage() {
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl border border-[#111111]/10 bg-[#111111]">
               <Image
-                src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-southtampa-team.jpg"
+                src="/new-images/updated-dec-2026/davis-garnett-every-listing-approach.jpg"
                 alt="Mark Davis and Rachael Garnett — Principal Advisors"
                 fill
+                unoptimized
                 sizes="(max-width: 1024px) 100vw, 48vw"
-                className="object-cover object-[center_32%]"
+                className="object-cover object-[center_75%]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
               <div className="absolute bottom-8 left-8 right-8 text-white">

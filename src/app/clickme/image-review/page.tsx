@@ -125,7 +125,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: 02 Guided Tours Card (#GuidedByDG)",
     category: "Knowledge & Tours",
     description: "Mark & Rachael hosting a guided Tampa Bay neighborhood and commercial tour on Homepage card 02.",
-    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-palms.jpg",
+    image: "/new-images/updated-dec-2026/davis-garnett-sells-realtor-team-2.jpg",
     liveHref: "/",
   },
   {
@@ -143,7 +143,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: Advisory CTA Background Banner",
     category: "CTA Banner",
     description: "Full-width advisory background photo near the bottom of the Homepage.",
-    image: "/new-images/updated-dec-2026/davis-garnett-sells-homepage-bottom-section-2.jpg",
+    image: "/new-images/updated-dec-2026/davis-garnett-sells-homepage-bottom-section-3.jpeg",
     liveHref: "/",
   },
   {
@@ -200,7 +200,7 @@ const ABOUT_PAGE_IMAGES = [
     title: "About Team: Mark & Rachael Hero Photo",
     category: "/about",
     description: "Main team photograph on the About Davis & Garnett page.",
-    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-lanai-team.jpg",
+    image: "/new-images/updated-dec-2026/davis-garnett-sells-realtor-team-1.jpg",
     liveHref: "/about",
   },
   {
