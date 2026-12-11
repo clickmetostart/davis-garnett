@@ -274,27 +274,23 @@ export default function HomePageV1Light() {
       <section className="relative w-full min-h-screen flex items-center justify-center pt-20 pb-24 bg-[#050505] overflow-hidden">
         <div
           onContextMenu={(e) => e.preventDefault()}
-          className={`absolute inset-0 z-0 w-full h-full select-none ${isMobile ? "grid grid-cols-2 grid-rows-2" : "flex"
-            }`}
+          className="absolute inset-0 z-0 w-full h-full select-none grid grid-cols-2 grid-rows-2"
         >
           {[
-            { id: 1, src: "/hero-videos-homepage/davis-garnett-sells-homepage-video.mp4" },
+            { id: 1, src: "/hero-videos-homepage/davis-garnett-realtors-tampa-bay-commercial-home-hero-placement-3.mp4?v=2" },
             { id: 2, src: "/new-images/new-2/davis-garnett-residential-commercial-real-estate-advisors-tampa-fl-sp2.mp4?v=2" },
-            { id: 3, src: "/hero-videos-homepage/davis-garnett-realtors-tampa-bay-commercial-home-hero-placement-3.mp4?v=2" },
+            { id: 3, src: "/hero-videos-homepage/davis-garnett-sells-homepage-2026-touring-home.mp4" },
             { id: 4, src: "/new-images/new-2/davis-garnett-residential-commercial-real-estate-advisors-tampa-fl-sp4.mp4?v=2" },
           ].map((v) => (
             <div
               key={v.id}
-              className={`relative h-full overflow-hidden group ${isMobile
-                  ? `w-full border-r border-b border-white/5 ${v.id === 1
-                    ? "order-1"
-                    : v.id === 2
-                      ? "order-2 border-r-0"
-                      : v.id === 4
-                        ? "order-3 border-b-0"
-                        : "order-4 border-r-0 border-b-0"
-                  }`
-                  : "flex-1 border-r border-white/5 last:border-r-0"
+              className={`relative w-full h-full overflow-hidden group border-r border-b border-white/5 ${v.id === 1
+                  ? "order-1"
+                  : v.id === 2
+                    ? "order-2 border-r-0"
+                    : v.id === 4
+                      ? "order-3 border-b-0"
+                      : "order-4 border-r-0 border-b-0"
                 }`}
             >
               <div className="absolute inset-0 bg-black/40 group-hover:bg-black/10 transition-colors duration-700 z-10 pointer-events-none" />
