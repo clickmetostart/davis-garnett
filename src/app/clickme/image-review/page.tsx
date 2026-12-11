@@ -89,7 +89,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: Davis & Garnett Team Center Photo",
     category: "Team Triptych",
     description: "Center team photograph on the Homepage scroll triptych.",
-    image: "/new-images/new-2/mark-davis-and-rachael-garnett-residential-commerical-advisors-tampa-real-estate-8.jpg",
+    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-homepage-center.jpg?v=2",
     liveHref: "/",
   },
   {
@@ -116,7 +116,7 @@ const HOME_PAGE_IMAGES = [
     title: "Homepage: 01 Playbooks Card (Buyer, Seller & Commercial)",
     category: "Knowledge & Tours",
     description: "Mark & Rachael reviewing buyer, seller & commercial playbooks on Homepage card 01.",
-    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-channelside-team.jpg",
+    image: "/new-images/updated-dec-2026/mark-davis-rachael-garnett-penthouse-playbooks.jpg",
     liveHref: "/",
   },
   {

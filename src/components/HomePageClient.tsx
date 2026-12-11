@@ -73,7 +73,7 @@ function DesktopTeamTriptych() {
           className="absolute top-[51%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-2xl overflow-hidden shadow-2xl group"
           style={cardSizeStyle}
         >
-          <Image src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-team.jpg" alt="Davis & Garnett Team" fill priority unoptimized sizes="(max-width: 1199px) 100vw, 40vw" className="object-cover object-top" />
+          <Image src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-homepage-center.jpg?v=2" alt="Davis & Garnett Team" fill priority unoptimized sizes="(max-width: 1199px) 100vw, 40vw" className="object-cover object-top" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505]/95 via-[#050505]/35 to-transparent pointer-events-none" />
           <div className="absolute bottom-5 xl:bottom-7 left-0 right-0 text-center px-4 xl:px-6 flex flex-col items-center">
             <h3 className="font-aiveritas text-2xl xl:text-3xl 2xl:text-4xl text-white drop-shadow-md mb-1">Mark &amp; Rachael</h3>
@@ -274,9 +274,8 @@ export default function HomePageV1Light() {
       <section className="relative w-full min-h-screen flex items-center justify-center pt-20 pb-24 bg-[#050505] overflow-hidden">
         <div
           onContextMenu={(e) => e.preventDefault()}
-          className={`absolute inset-0 z-0 w-full h-full select-none ${
-            isMobile ? "grid grid-cols-2 grid-rows-2" : "flex"
-          }`}
+          className={`absolute inset-0 z-0 w-full h-full select-none ${isMobile ? "grid grid-cols-2 grid-rows-2" : "flex"
+            }`}
         >
           {[
             { id: 1, src: "/hero-videos-homepage/davis-garnett-sells-homepage-video.mp4" },
@@ -286,19 +285,17 @@ export default function HomePageV1Light() {
           ].map((v) => (
             <div
               key={v.id}
-              className={`relative h-full overflow-hidden group ${
-                isMobile
-                  ? `w-full border-r border-b border-white/5 ${
-                      v.id === 1
-                        ? "order-1"
-                        : v.id === 2
-                        ? "order-2 border-r-0"
-                        : v.id === 4
+              className={`relative h-full overflow-hidden group ${isMobile
+                  ? `w-full border-r border-b border-white/5 ${v.id === 1
+                    ? "order-1"
+                    : v.id === 2
+                      ? "order-2 border-r-0"
+                      : v.id === 4
                         ? "order-3 border-b-0"
                         : "order-4 border-r-0 border-b-0"
-                    }`
+                  }`
                   : "flex-1 border-r border-white/5 last:border-r-0"
-              }`}
+                }`}
             >
               <div className="absolute inset-0 bg-black/40 group-hover:bg-black/10 transition-colors duration-700 z-10 pointer-events-none" />
               <BackgroundVideo
@@ -356,7 +353,7 @@ export default function HomePageV1Light() {
             {/* Team Centerpiece Card (Mirrors Desktop Opening Frame) */}
             <div className="relative w-full aspect-[4/5] max-w-md mx-auto rounded-2xl overflow-hidden shadow-2xl mb-8">
               <Image
-                src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-waterstreet-team.jpg"
+                src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-homepage-center.jpg?v=2"
                 alt="Davis & Garnett Team"
                 fill
                 unoptimized
@@ -1172,9 +1169,10 @@ export default function HomePageV1Light() {
               </div>
               <div className="relative h-72 sm:h-auto sm:min-h-[280px] sm:w-[42%] shrink-0 overflow-hidden bg-[#1a1a1a] border-b sm:border-b-0 sm:border-l border-[#D4AF37]/25">
                 <Image
-                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-channelside-team.jpg"
+                  src="/new-images/updated-dec-2026/mark-davis-rachael-garnett-penthouse-playbooks.jpg"
                   alt="Mark Davis and Rachael Garnett reviewing Tampa Bay buyer, seller, and commercial playbooks"
                   fill
+                  unoptimized
                   className="object-cover object-[center_14%] transition-transform duration-700 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
