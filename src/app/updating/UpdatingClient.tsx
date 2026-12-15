@@ -2,8 +2,9 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Phone, Mail, MapPin, Lock, ArrowRight, X, ShieldCheck } from "lucide-react";
+import { Phone, Mail, MapPin, Lock, ArrowRight, X, ShieldCheck, MessageSquare } from "lucide-react";
 import DavisGarnettLogo from "@/components/DavisGarnettLogo";
+import ConsultationModal from "@/components/ConsultationModal";
 
 interface UpdatingClientProps {
   initiallyUnlocked?: boolean;
@@ -11,6 +12,7 @@ interface UpdatingClientProps {
 
 export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingClientProps) {
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [contactModalOpen, setContactModalOpen] = useState(false);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -92,8 +94,8 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
       </div>
 
       {/* Top Centered Brand Stack: Davis & Garnett + Align Right Below */}
-      <header className="relative z-10 w-full max-w-screen-xl mx-auto px-6 sm:px-10 pt-10 pb-2 flex flex-col items-center text-center gap-4">
-        <div className="w-56 sm:w-72">
+      <header className="relative z-10 w-full max-w-screen-xl mx-auto px-5 sm:px-10 pt-7 sm:pt-10 pb-2 flex flex-col items-center text-center gap-3.5 sm:gap-4">
+        <div className="w-52 sm:w-72">
           <DavisGarnettLogo variant="dark" className="w-full h-auto object-contain mx-auto" />
         </div>
         <a
@@ -106,16 +108,16 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
           <img
             src="/align-right-email-logo.png"
             alt="Align Right Realty Carrollwood"
-            className="h-10 sm:h-12 w-auto object-contain"
+            className="h-9 sm:h-12 w-auto object-contain"
           />
-          <span className="text-[10px] uppercase tracking-[0.22em] text-white/45 font-medium">
+          <span className="text-[9px] sm:text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.22em] text-white/45 font-medium">
             Align Right Realty Carrollwood · License BK3401606
           </span>
         </a>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-6 sm:px-10 py-8 sm:py-12">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-5 sm:px-10 py-6 sm:py-12">
         <div className="w-full max-w-4xl">
           {initiallyUnlocked && (
             <div className="mb-8 rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -141,8 +143,8 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
             </div>
           )}
 
-          <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-14">
-            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 mb-6">
+          <div className="text-center max-w-2xl mx-auto mb-9 sm:mb-14">
+            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 mb-5 sm:mb-6">
               <span className="w-2 h-2 rounded-full bg-[#D4AF37] animate-pulse" />
               <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#D4AF37]">
                 Updating Our Website
@@ -150,22 +152,31 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
             </div>
 
             <h1
-              className="text-3xl sm:text-5xl font-semibold tracking-tight text-white leading-[1.12] mb-5"
+              className="text-[28px] sm:text-5xl font-semibold tracking-tight text-white leading-[1.14] mb-4 sm:mb-5"
               style={{ fontFamily: "'AIVeritas', var(--font-serif), serif" }}
             >
               Elevating Your Experience Across{" "}
               <span className="text-[#D4AF37]">Tampa Bay Real Estate.</span>
             </h1>
 
-            <p className="text-sm sm:text-base text-white/70 font-light leading-relaxed max-w-xl mx-auto">
+            <p className="text-sm sm:text-base text-white/70 font-light leading-relaxed max-w-xl mx-auto mb-6 sm:mb-7">
               We&apos;re currently conducting an internal review and updating our platform with new advisory access, market tools, and property resources to serve you even better. Our full website will be back shortly.
             </p>
+
+            <button
+              type="button"
+              onClick={() => setContactModalOpen(true)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#D4AF37] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-black hover:bg-[#F6E3B0] transition-colors shadow-lg shadow-[#D4AF37]/15 cursor-pointer"
+            >
+              <MessageSquare className="w-4 h-4 shrink-0" />
+              <span>Contact Us</span>
+            </button>
           </div>
 
           {/* Direct Advisor Contact Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
             {/* Mark Davis */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md p-6 hover:border-[#D4AF37]/35 transition-colors">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md p-5 sm:p-6 hover:border-[#D4AF37]/35 transition-colors">
               <div className="flex items-center gap-4 mb-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -194,15 +205,21 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
                 </a>
                 <a
                   href="mailto:mark@davisgarnettsells.com"
-                  className="inline-flex items-center gap-2.5 text-white/70 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-2.5 text-white/75 hover:text-white transition-colors break-all sm:break-normal"
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/75" /> mark@davisgarnettsells.com
+                </a>
+                <a
+                  href="mailto:msdavis118@gmail.com"
+                  className="inline-flex items-center gap-2.5 text-white/60 hover:text-white transition-colors break-all sm:break-normal"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/60" /> msdavis118@gmail.com
                 </a>
               </div>
             </div>
 
             {/* Rachael Garnett */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md p-6 hover:border-[#D4AF37]/35 transition-colors">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md p-5 sm:p-6 hover:border-[#D4AF37]/35 transition-colors">
               <div className="flex items-center gap-4 mb-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -231,16 +248,22 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
                 </a>
                 <a
                   href="mailto:rachael@davisgarnettsells.com"
-                  className="inline-flex items-center gap-2.5 text-white/70 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-2.5 text-white/75 hover:text-white transition-colors break-all sm:break-normal"
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/75" /> rachael@davisgarnettsells.com
+                </a>
+                <a
+                  href="mailto:rachaellgarnett@gmail.com"
+                  className="inline-flex items-center gap-2.5 text-white/60 hover:text-white transition-colors break-all sm:break-normal"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/60" /> rachaellgarnett@gmail.com
                 </a>
               </div>
             </div>
           </div>
 
           {/* Align Right Realty Carrollwood Office Information */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.025] px-6 py-5 flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-white/65">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.025] px-5 sm:px-6 py-5 flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-white/65">
             <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
               <a
                 href="https://alignrightcarrollwood.com/"
@@ -260,8 +283,8 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
                   Align Right Realty Carrollwood
                 </p>
                 <p className="text-white/55">Broker Number BK3401606</p>
-                <p className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-white/70">
-                  <MapPin className="w-3.5 h-3.5 text-[#D4AF37]/80 shrink-0" />
+                <p className="flex items-start sm:items-center justify-center sm:justify-start gap-1.5 text-white/70">
+                  <MapPin className="w-3.5 h-3.5 text-[#D4AF37]/80 shrink-0 mt-0.5 sm:mt-0" />
                   <span>3903 Northdale Blvd Suite 115W, Tampa, FL 33624</span>
                 </p>
               </div>
@@ -280,25 +303,19 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
               >
                 officeadmin@alignrightcarrollwood.com
               </a>
-              <a
-                href="mailto:list@davisgarnettsells.com"
-                className="text-[#D4AF37] hover:text-white uppercase tracking-wider font-semibold transition-colors mt-0.5"
-              >
-                list@davisgarnettsells.com
-              </a>
             </div>
           </div>
         </div>
       </main>
 
       {/* Subtle Bottom Compliance Footer + Discreet Team Review Trigger */}
-      <footer className="relative z-10 w-full max-w-screen-xl mx-auto px-6 sm:px-10 py-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-[11px] text-white/40">
-        <div className="flex items-center gap-3">
+      <footer className="relative z-10 w-full max-w-screen-xl mx-auto px-5 sm:px-10 py-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-[11px] text-white/40 text-center sm:text-left">
+        <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/dg-equal-realtor-gold.png"
             alt="REALTOR and Equal Housing Opportunity"
-            className="h-6 w-auto object-contain opacity-80"
+            className="h-6 w-auto object-contain opacity-80 shrink-0"
           />
           <p>
             © {new Date().getFullYear()} Davis &amp; Garnett · An Independent Team Affiliated With Align Right Realty Carrollwood · Equal Housing Opportunity
@@ -314,6 +331,15 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
           <span>Team Access</span>
         </button>
       </footer>
+
+      {/* Contact Us Modal */}
+      <ConsultationModal
+        isOpen={contactModalOpen}
+        onClose={() => setContactModalOpen(false)}
+        title="Contact Mark Davis & Rachael Garnett"
+        sourceLabel="davisgarnettsells.com — Temporary Maintenance Contact Popup"
+        closeButtonLabel="Close"
+      />
 
       {/* Discreet 4-Digit PIN Modal */}
       {pinModalOpen && (

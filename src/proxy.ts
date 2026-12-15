@@ -70,11 +70,24 @@ export function proxy(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = '/updating';
       url.search = '';
-      const response = NextResponse.rewrite(url, {
-        status: 503,
-        statusText: 'Service Unavailable',
-      });
-      response.headers.set('Retry-After', '86400');
+
+      // Social share fetchers ignore OpenGraph tags on 5xx responses; serve the same updating screen with 200 to preview bots only.
+      const ua = request.headers.get('user-agent') || '';
+      const isSocialPreviewBot =
+        /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|Slackbot|Discordbot|TelegramBot|Pinterest/i.test(
+          ua
+        );
+
+      const response = isSocialPreviewBot
+        ? NextResponse.rewrite(url)
+        : NextResponse.rewrite(url, {
+            status: 503,
+            statusText: 'Service Unavailable',
+          });
+
+      if (!isSocialPreviewBot) {
+        response.headers.set('Retry-After', '86400');
+      }
       response.headers.set('Cache-Control', 'no-store, must-revalidate');
       return response;
     }

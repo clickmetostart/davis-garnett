@@ -9,6 +9,8 @@ interface ConsultationModalProps {
   defaultInterest?: string;
   defaultAdvisor?: string;
   title?: string;
+  sourceLabel?: string;
+  closeButtonLabel?: string;
 }
 
 export default function ConsultationModal({
@@ -17,6 +19,8 @@ export default function ConsultationModal({
   defaultInterest = "General Real Estate Advisory",
   defaultAdvisor = "Mark Davis & Rachael Garnett",
   title = "Schedule a Private Advisory Consultation",
+  sourceLabel = "davisgarnettsells.com — Private Advisory",
+  closeButtonLabel = "Return to Website",
 }: ConsultationModalProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -24,6 +28,8 @@ export default function ConsultationModal({
   const [phone, setPhone] = useState("");
   const [interest, setInterest] = useState(defaultInterest);
   const [advisor, setAdvisor] = useState(defaultAdvisor);
+  const [howFound, setHowFound] = useState("");
+  const [howFoundDetails, setHowFoundDetails] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -45,8 +51,11 @@ export default function ConsultationModal({
           subject: interest,
           interest,
           assignedAdvisor: advisor,
+          howDidYouFindUs: howFoundDetails.trim()
+            ? `${howFound || "Other"} (${howFoundDetails.trim()})`
+            : howFound,
           message: notes,
-          source: "davisgarnettsells.com — Private Advisory",
+          source: sourceLabel,
         }),
       });
       setSubmitted(true);
@@ -63,6 +72,8 @@ export default function ConsultationModal({
     setLastName("");
     setEmail("");
     setPhone("");
+    setHowFound("");
+    setHowFoundDetails("");
     setNotes("");
     onClose();
   };
@@ -109,7 +120,7 @@ export default function ConsultationModal({
                 onClick={resetAndClose}
                 className="px-8 py-3.5 bg-[#111] text-white text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-[#D4AF37] hover:text-[#111] transition-colors"
               >
-                Return to Website
+                {closeButtonLabel}
               </button>
             </div>
           ) : (
@@ -218,6 +229,41 @@ export default function ConsultationModal({
                       <option value="Rachael Garnett (Commercial & Residential Agent)">Rachael Garnett, REALTOR® — Certified Commercial &amp; Residential Agent (SL3378601)</option>
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest font-bold text-[#111]/70 mb-1.5">
+                    How Did You Find Us? *
+                  </label>
+                  <select
+                    required
+                    value={howFound}
+                    onChange={(e) => setHowFound(e.target.value)}
+                    className="w-full px-4 py-3 bg-[#f5f3ef] border border-[#111]/10 rounded-lg text-sm text-[#111] focus:outline-none focus:border-[#D4AF37]"
+                  >
+                    <option value="">Select how you heard about us...</option>
+                    <option value="Google Search">Google Search</option>
+                    <option value="Referral from Friend or Client">Referral from Friend or Client</option>
+                    <option value="Past Client">Past Client</option>
+                    <option value="Social Media (Instagram / Facebook / YouTube)">Social Media (Instagram / Facebook / YouTube)</option>
+                    <option value="Align Right Realty">Align Right Realty</option>
+                    <option value="Property Sign / Direct Mail">Property Sign / Direct Mail</option>
+                    <option value="LoopNet / Crexi / MLS">LoopNet / Crexi / MLS</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  {(howFound === "Referral from Friend or Client" || howFound === "Other") && (
+                    <input
+                      type="text"
+                      value={howFoundDetails}
+                      onChange={(e) => setHowFoundDetails(e.target.value)}
+                      placeholder={
+                        howFound === "Referral from Friend or Client"
+                          ? "Who may we thank for the referral?"
+                          : "Please share how you found us..."
+                      }
+                      className="mt-2.5 w-full px-4 py-3 bg-[#f5f3ef] border border-[#111]/10 rounded-lg text-sm text-[#111] focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  )}
                 </div>
 
                 <div>
