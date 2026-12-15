@@ -238,11 +238,17 @@ export default function ConsultationModal({
                   <select
                     required
                     value={howFound}
-                    onChange={(e) => setHowFound(e.target.value)}
+                    onChange={(e) => {
+                      setHowFound(e.target.value);
+                      setHowFoundDetails("");
+                    }}
                     className="w-full px-4 py-3 bg-[#f5f3ef] border border-[#111]/10 rounded-lg text-sm text-[#111] focus:outline-none focus:border-[#D4AF37]"
                   >
                     <option value="">Select how you heard about us...</option>
                     <option value="Google Search">Google Search</option>
+                    <option value="AI Search / Assistant (ChatGPT, Claude, Gemini, Perplexity)">
+                      AI Search / Assistant (ChatGPT, Claude, Gemini, Perplexity)
+                    </option>
                     <option value="Referral from Friend or Client">Referral from Friend or Client</option>
                     <option value="Past Client">Past Client</option>
                     <option value="Social Media (Instagram / Facebook / YouTube)">Social Media (Instagram / Facebook / YouTube)</option>
@@ -251,7 +257,9 @@ export default function ConsultationModal({
                     <option value="LoopNet / Crexi / MLS">LoopNet / Crexi / MLS</option>
                     <option value="Other">Other</option>
                   </select>
-                  {(howFound === "Referral from Friend or Client" || howFound === "Other") && (
+                  {(howFound === "Referral from Friend or Client" ||
+                    howFound === "AI Search / Assistant (ChatGPT, Claude, Gemini, Perplexity)" ||
+                    howFound === "Other") && (
                     <input
                       type="text"
                       value={howFoundDetails}
@@ -259,6 +267,8 @@ export default function ConsultationModal({
                       placeholder={
                         howFound === "Referral from Friend or Client"
                           ? "Who may we thank for the referral?"
+                          : howFound.startsWith("AI Search")
+                          ? "Which AI did you use? (ChatGPT, Claude, Gemini, Perplexity...)"
                           : "Please share how you found us..."
                       }
                       className="mt-2.5 w-full px-4 py-3 bg-[#f5f3ef] border border-[#111]/10 rounded-lg text-sm text-[#111] focus:outline-none focus:border-[#D4AF37]"
