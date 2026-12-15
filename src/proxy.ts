@@ -1,50 +1,85 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import {
+  MAINTENANCE_MODE_ENABLED,
+  PREVIEW_COOKIE_NAME,
+  verifyPreviewBypassToken,
+} from '@/lib/previewGate';
+
+function hasValidPortalSession(request: NextRequest): boolean {
+  const sessionCookie = request.cookies.get('mock_session_v4');
+  if (!sessionCookie?.value) return false;
+
+  try {
+    const sessionData = JSON.parse(
+      Buffer.from(sessionCookie.value, 'base64').toString('utf-8')
+    );
+    return Boolean(sessionData && (sessionData.email || sessionData.role));
+  } catch {
+    return false;
+  }
+}
 
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  
-  // Allow static assets, media, Next.js assets, and SEO files
+  const { pathname, search } = request.nextUrl;
+
+  // Allow static assets, media, API routes, Next.js assets, and SEO files
   if (
     pathname.match(/\.(png|jpg|jpeg|webp|gif|svg|ico|mp4|webm|pdf|otf|ttf|woff|woff2|xml|txt)$/i) ||
     pathname.startsWith('/_next/') ||
+    pathname.startsWith('/api/') ||
     pathname.startsWith('/hero-videos-homepage/') ||
     pathname.startsWith('/new-images/') ||
     pathname.startsWith('/city-photos/') ||
-    pathname.startsWith('/listings/') ||
-    pathname.startsWith('/developments/') ||
     pathname === '/sitemap.xml' ||
     pathname === '/robots.txt'
   ) {
     return NextResponse.next();
   }
 
-  // Only protect administrative and internal back-office routes under /clickme
+  const isPortalAuthenticated = hasValidPortalSession(request);
+
+  // Protect administrative and internal back-office routes under /clickme
   if (pathname.startsWith('/clickme')) {
-    const sessionCookie = request.cookies.get('mock_session_v4');
-    let isAuthenticated = false;
-
-    if (sessionCookie && sessionCookie.value) {
-      try {
-        const sessionData = JSON.parse(Buffer.from(sessionCookie.value, 'base64').toString('utf-8'));
-        if (sessionData && (sessionData.email || sessionData.role)) {
-          isAuthenticated = true;
-        }
-      } catch {
-        isAuthenticated = false;
-      }
-    }
-
-    if (!isAuthenticated) {
+    if (!isPortalAuthenticated) {
       const url = request.nextUrl.clone();
-      const target = `${pathname}${request.nextUrl.search}`;
+      const target = `${pathname}${search}`;
       url.pathname = '/login';
       url.search = `?redirect=${encodeURIComponent(target)}`;
       return NextResponse.redirect(url);
     }
+    return NextResponse.next();
   }
 
-  // All other public routes are fully unlocked for all users!
+  // Always allow login, maintenance/updating view, and private client token links
+  if (
+    pathname === '/login' ||
+    pathname === '/updating' ||
+    pathname.startsWith('/portal/') ||
+    pathname.startsWith('/chat/')
+  ) {
+    return NextResponse.next();
+  }
+
+  // Temporary internal review gate for public website routes (HTTP 503 for Google/Bing safety)
+  if (MAINTENANCE_MODE_ENABLED) {
+    const previewToken = request.cookies.get(PREVIEW_COOKIE_NAME)?.value;
+    const isUnlocked = isPortalAuthenticated || verifyPreviewBypassToken(previewToken);
+
+    if (!isUnlocked) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/updating';
+      url.search = '';
+      const response = NextResponse.rewrite(url, {
+        status: 503,
+        statusText: 'Service Unavailable',
+      });
+      response.headers.set('Retry-After', '86400');
+      response.headers.set('Cache-Control', 'no-store, must-revalidate');
+      return response;
+    }
+  }
+
   return NextResponse.next();
 }
 
