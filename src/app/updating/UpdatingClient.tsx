@@ -204,16 +204,10 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
                   <Phone className="w-3.5 h-3.5 shrink-0" /> 941-737-4127
                 </a>
                 <a
-                  href="mailto:mark@davisgarnettsells.com"
+                  href="mailto:msdavis118@gmail.com"
                   className="inline-flex items-center gap-2.5 text-white/75 hover:text-white transition-colors break-all sm:break-normal"
                 >
-                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/75" /> mark@davisgarnettsells.com
-                </a>
-                <a
-                  href="mailto:msdavis118@gmail.com"
-                  className="inline-flex items-center gap-2.5 text-white/60 hover:text-white transition-colors break-all sm:break-normal"
-                >
-                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/60" /> msdavis118@gmail.com
+                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/75" /> msdavis118@gmail.com
                 </a>
               </div>
             </div>
@@ -247,16 +241,10 @@ export default function UpdatingClient({ initiallyUnlocked = false }: UpdatingCl
                   <Phone className="w-3.5 h-3.5 shrink-0" /> 727-808-3344
                 </a>
                 <a
-                  href="mailto:rachael@davisgarnettsells.com"
+                  href="mailto:rachaellgarnett@gmail.com"
                   className="inline-flex items-center gap-2.5 text-white/75 hover:text-white transition-colors break-all sm:break-normal"
                 >
-                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/75" /> rachael@davisgarnettsells.com
-                </a>
-                <a
-                  href="mailto:rachaellgarnett@gmail.com"
-                  className="inline-flex items-center gap-2.5 text-white/60 hover:text-white transition-colors break-all sm:break-normal"
-                >
-                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/60" /> rachaellgarnett@gmail.com
+                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]/75" /> rachaellgarnett@gmail.com
                 </a>
               </div>
             </div>
